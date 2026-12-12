@@ -16,10 +16,7 @@ Antes de ejecutar este proyecto en tu computadora, asegúrate de contar con:
 
 ## 🚀 Cómo descargar y usar este repositorio
 
-1. Clona el repositorio abriendo tu terminal y ejecutando:
-   ```bash
-   git clone https://github.com
-   ```
+1. Clona el repositorio.
 
 2. Ingresa a la carpeta del proyecto:
    ```bash
