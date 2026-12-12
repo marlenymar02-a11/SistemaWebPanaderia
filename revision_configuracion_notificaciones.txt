@@ -1,0 +1,358 @@
+﻿REVISION DE CONFIGURACIONES Y NOTIFICACIONES
+
+
+==================================================
+ARCHIVO: app\Models\ConfiguracionPago.php
+==================================================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ConfiguracionPago extends Model
+{
+    protected $table = 'configuracion_pagos';
+
+    protected $fillable = [
+        'numero_yape',
+        'qr_path',
+        'activo',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'activo' => 'boolean',
+        ];
+    }
+}
+
+
+==================================================
+ARCHIVO: app\Models\ConfiguracionPedido.php
+==================================================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ConfiguracionPedido extends Model
+{
+    protected $table = 'configuracion_pedidos';
+
+    protected $fillable = [
+        'maximo_sin_adelanto',
+        'monto_desde_adelanto',
+        'adelanto_minimo_intermedio',
+        'porcentaje_adelanto',
+        'permitir_pagos_parciales',
+        'permitir_efectivo',
+        'permitir_yape',
+        'costo_delivery',
+        'delivery_activo',
+        'pedidos_activos',
+        'horario_recepcion',
+        'horario_recojo',
+        'horario_delivery',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'maximo_sin_adelanto' => 'decimal:2',
+            'monto_desde_adelanto' => 'decimal:2',
+            'adelanto_minimo_intermedio' => 'decimal:2',
+            'porcentaje_adelanto' => 'decimal:2',
+            'permitir_pagos_parciales' => 'boolean',
+            'permitir_efectivo' => 'boolean',
+            'permitir_yape' => 'boolean',
+            'costo_delivery' => 'decimal:2',
+            'delivery_activo' => 'boolean',
+            'pedidos_activos' => 'boolean',
+            'horario_recepcion' => 'array',
+            'horario_recojo' => 'array',
+            'horario_delivery' => 'array',
+        ];
+    }
+}
+
+
+==================================================
+ARCHIVO: app\Models\MedioPago.php
+==================================================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class MedioPago extends Model
+{
+    protected $table = 'medios_pago';
+
+    protected $fillable = [
+        'nombre',
+        'activo',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'activo' => 'boolean',
+        ];
+    }
+}
+
+
+==================================================
+ARCHIVO: app\Notifications\PedidoAsignadoNotification.php
+==================================================
+<?php
+
+namespace App\Notifications;
+
+use App\Models\Pedido;
+use Illuminate\Bus\Queueable;
+use Illuminate\Notifications\Notification;
+
+class PedidoAsignadoNotification extends Notification
+{
+    use Queueable;
+
+    protected Pedido $pedido;
+
+    public function __construct(Pedido $pedido)
+    {
+        $this->pedido = $pedido;
+    }
+
+    public function via(object $notifiable): array
+    {
+        return ['database'];
+    }
+
+    public function toDatabase(object $notifiable): array
+    {
+        $horaEntrega = $this->pedido->hora_entrega_acordada
+            ?: $this->pedido->hora_entrega_solicitada;
+
+        return [
+            'titulo' => 'Nuevo pedido asignado',
+            'mensaje' => 'Se te ha asignado el pedido ' . $this->pedido->codigo . '.',
+            'pedido_id' => $this->pedido->id,
+            'codigo' => $this->pedido->codigo,
+            'cliente_nombre' => $this->pedido->cliente_nombre,
+            'cliente_celular' => $this->pedido->cliente_celular,
+            'direccion_entrega' => $this->pedido->direccion_entrega,
+            'fecha_entrega' => $this->pedido->fecha_entrega?->format('Y-m-d'),
+            'hora_entrega' => $horaEntrega,
+        ];
+    }
+
+    public function toArray(object $notifiable): array
+    {
+        return $this->toDatabase($notifiable);
+    }
+}
+
+
+==================================================
+MIGRACION: 2026_11_26_061626_create_pagos_compra_table.php
+==================================================
+
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('pagos_compra', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('compra_id')
+                ->constrained('compras')
+                ->restrictOnDelete();
+
+            $table->foreignId('usuario_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            $table->date('fecha_pago');
+            $table->decimal('monto', 14, 2);
+            $table->string('medio_pago', 20);
+            $table->string('referencia', 100)->nullable();
+            $table->text('observacion')->nullable();
+
+            $table->timestamps();
+
+            $table->index(['compra_id', 'fecha_pago']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pagos_compra');
+    }
+};
+
+
+
+==================================================
+MIGRACION: 2026_11_26_070000_create_medios_pago_table.php
+==================================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('medios_pago', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre', 20)->unique();
+            $table->boolean('activo')->default(true);
+            $table->timestamps();
+        });
+
+        DB::table('medios_pago')->insert([
+            [
+                'nombre' => 'Efectivo',
+                'activo' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'nombre' => 'Yape',
+                'activo' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('medios_pago');
+    }
+};
+
+
+==================================================
+MIGRACION: 2026_11_26_220417_create_pago_pedidos_table.php
+==================================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('pago_pedidos', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('pedido_id')
+                ->constrained('pedidos')
+                ->cascadeOnDelete();
+
+            $table->foreignId('medio_pago_id')
+                ->constrained('medios_pago')
+                ->restrictOnDelete();
+
+            $table->string('tipo_pago', 20);
+            $table->decimal('monto', 14, 2);
+            $table->string('estado', 20)->default('pendiente');
+            $table->string('comprobante_archivo', 500)->nullable();
+            $table->string('referencia', 100)->nullable();
+            $table->timestamp('pagado_en')->nullable();
+            $table->text('observacion')->nullable();
+
+            $table->timestamps();
+
+            $table->index(['pedido_id', 'estado']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pago_pedidos');
+    }
+};
+
+
+==================================================
+MIGRACION: 2026_11_27_070849_create_configuracion_pagos_table.php
+==================================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('configuracion_pagos', function (Blueprint $table) {
+            $table->id();
+            $table->string('numero_yape', 30)->nullable();
+            $table->string('qr_path')->nullable();
+            $table->boolean('activo')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('configuracion_pagos');
+    }
+};
+
+
+==================================================
+MIGRACION: 2026_12_11_081049_create_notifications_table.php
+==================================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('notifications');
+    }
+};
+

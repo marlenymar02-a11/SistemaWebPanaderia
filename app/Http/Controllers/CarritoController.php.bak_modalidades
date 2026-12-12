@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Producto;
+use Illuminate\Http\Request;
+
+class CarritoController extends Controller
+{
+    public function index()
+    {
+        $carrito = session()->get('carrito', []);
+        $productos = Producto::whereIn('id', array_keys($carrito))
+            ->where('activo', true)
+            ->get()
+            ->keyBy('id');
+
+        $items = [];
+        $total = 0;
+
+        foreach ($carrito as $id => $cantidad) {
+            if (!isset($productos[$id])) {
+                continue;
+            }
+
+            $producto = $productos[$id];
+            $subtotal = (float) $producto->precio_presentacion * $cantidad;
+
+            $items[] = [
+                'producto' => $producto,
+                'cantidad' => $cantidad,
+                'subtotal' => $subtotal,
+            ];
+
+            $total += $subtotal;
+        }
+
+        return view('publico.carrito', compact('items', 'total'));
+    }
+
+    public function agregar(Request $request, Producto $producto)
+    {
+        if (!$producto->activo) {
+            return back()->with('error', 'Este producto no está disponible.');
+        }
+
+        $request->validate([
+            'cantidad' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $cantidad = (int) $request->input('cantidad', 1);
+
+        $carrito = session()->get('carrito', []);
+        $carrito[$producto->id] = ($carrito[$producto->id] ?? 0) + $cantidad;
+
+        session()->put('carrito', $carrito);
+
+        return redirect()
+            ->route('carrito.index')
+            ->with('success', 'Producto agregado al carrito.');
+    }
+
+    public function actualizar(Request $request, Producto $producto)
+    {
+        $request->validate([
+            'cantidad' => ['required', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $carrito = session()->get('carrito', []);
+
+        if (isset($carrito[$producto->id])) {
+            $carrito[$producto->id] = (int) $request->cantidad;
+            session()->put('carrito', $carrito);
+        }
+
+        return redirect()->route('carrito.index');
+    }
+
+    public function eliminar(Producto $producto)
+    {
+        $carrito = session()->get('carrito', []);
+
+        unset($carrito[$producto->id]);
+
+        session()->put('carrito', $carrito);
+
+        return redirect()
+            ->route('carrito.index')
+            ->with('success', 'Producto retirado del carrito.');
+    }
+}

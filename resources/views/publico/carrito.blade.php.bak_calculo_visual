@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi carrito | Panadería Marisol</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #faf7f1;
+            color: #38271e;
+            font-family: 'DM Sans', sans-serif;
+        }
+
+        header {
+            background: #38271e;
+            color: #fff8ed;
+            padding: 22px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .marca {
+            font-family: 'Playfair Display', serif;
+            font-size: 25px;
+            font-weight: 700;
+        }
+
+        header a { color: #f3d9ad; text-decoration: none; }
+
+        main { width: min(1050px, 92%); margin: 45px auto; }
+
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        .subtitulo { color: #806e60; margin-bottom: 28px; }
+
+        .mensaje {
+            padding: 13px 17px;
+            border-radius: 10px;
+            margin: 12px 0;
+            background: #e7f4e8;
+            color: #245c30;
+        }
+
+        .error { background: #fbe8e5; color: #963b30; }
+
+        .contenedor {
+            background: white;
+            border: 1px solid #eee4d8;
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: 0 8px 25px rgba(65, 42, 25, .05);
+        }
+
+        .producto {
+            padding: 23px 0;
+            border-bottom: 1px solid #eee7df;
+        }
+
+        .producto:last-child { border-bottom: 0; }
+
+        .nombre { font-size: 19px; font-weight: 700; }
+
+        .detalle {
+            color: #806e60;
+            font-size: 14px;
+            margin-top: 7px;
+        }
+
+        .precio {
+            font-weight: 700;
+            color: #9a602c;
+            margin-top: 10px;
+            font-size: 17px;
+        }
+
+        .opciones {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .opcion {
+            background: #faf7f1;
+            border: 1px solid #eee4d8;
+            border-radius: 13px;
+            padding: 16px;
+        }
+
+        .opcion h3 {
+            margin: 0 0 8px;
+            font-size: 16px;
+        }
+
+        .opcion p {
+            color: #806e60;
+            font-size: 13px;
+            margin: 0 0 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #d9c9b8;
+            border-radius: 9px;
+            font: inherit;
+            margin-bottom: 10px;
+        }
+
+        button, .boton {
+            border: 0;
+            border-radius: 9px;
+            padding: 11px 15px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .actualizar {
+            background: #38271e;
+            color: white;
+            width: 100%;
+        }
+
+        .por-soles {
+            background: #a66b32;
+            color: white;
+            width: 100%;
+        }
+
+        .eliminar {
+            background: #f8e8e5;
+            color: #a33f32;
+            margin-top: 13px;
+        }
+
+        .resumen {
+            margin-top: 22px;
+            padding: 22px;
+            background: #fff;
+            border: 1px solid #eee4d8;
+            border-radius: 18px;
+        }
+
+        .total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        .seguir { background: #38271e; color: white; }
+
+        .vacio { text-align: center; padding: 55px 15px; }
+
+        .vacio h2 { font-family: 'Playfair Display', serif; }
+
+        @media (max-width: 650px) {
+            main { margin: 28px auto; }
+            h1 { font-size: 29px; }
+            .contenedor { padding: 15px; }
+            .opciones { grid-template-columns: 1fr; }
+            .total { font-size: 19px; }
+            header { padding: 18px 5%; }
+            .marca { font-size: 21px; }
+        }
+    .opciones {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 15px;
+}
+
+</style>
+</head>
+
+<body>
+<header>
+    <div class="marca">Panadería Marisol</div>
+    <a href="{{ route('catalogo') }}">← Seguir comprando</a>
+</header>
+
+<main>
+    <h1>Mi carrito</h1>
+    <p class="subtitulo">Elige cómo deseas comprar cada producto.</p>
+
+    @if(session('success'))
+        <div class="mensaje">{{ session('success') }}</div>
+    @endif
+
+    @if(session('error'))
+        <div class="mensaje error">{{ session('error') }}</div>
+    @endif
+
+    @if($errors->any())
+        <div class="mensaje error">
+            @foreach($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
+
+    @if(count($items) > 0)
+        <section class="contenedor">
+
+            @foreach($items as $item)
+                <article class="producto">
+
+                    <div class="nombre">
+                        {{ $item['producto']->nombre }}
+                    </div>
+
+                    <div class="detalle">
+                        Precio por unidad:
+                        S/ {{ number_format($item['precio_unidad'], 4) }}
+                    </div>
+
+                    <div class="detalle">
+                        Cantidad actual:
+                        {{ $item['cantidad'] }}
+                        {{ $item['producto']->unidadMedida->nombre ?? 'unidades' }}
+                    </div>
+
+                    <div class="precio">
+                        Subtotal: S/ {{ number_format($item['subtotal'], 2) }}
+                    </div>
+
+                    @if($item['tipo_venta'] === 'soles')
+                        <div class="detalle">
+                            Importe solicitado:
+                            S/ {{ number_format($item['importe_solicitado'], 2) }}
+                        </div>
+
+                        <div class="detalle">
+                            El importe se calcula usando unidades completas.
+                            Saldo no utilizado:
+                            S/ {{ number_format(max(0, $item['importe_solicitado'] - $item['subtotal']), 2) }}
+                        </div>
+                    @endif
+
+                    <div class="opciones">
+    <div class="opcion">
+        <h3>¿Cómo deseas comprar?</h3>
+
+        <form action="{{ route('carrito.actualizar', $item['producto']) }}" method="POST">
+            @csrf
+            @method('PATCH')
+
+            <label for="tipo-{{ $item['producto']->id }}">
+                Selecciona tu forma de compra:
+            </label>
+
+            <select
+                id="tipo-{{ $item['producto']->id }}"
+                name="tipo_venta"
+                class="selector-modo-compra"
+                data-producto="{{ $item['producto']->id }}"
+                onchange="cambiarModoCompra({{ $item['producto']->id }})"
+                style="width:100%;padding:12px;margin:10px 0 18px;border:1px solid #ccc;border-radius:8px;"
+            >
+                <option value="cantidad" {{ $item['tipo_venta'] !== 'soles' ? 'selected' : '' }}>Por unidad</option>
+                <option value="soles" {{ $item['tipo_venta'] === 'soles' ? 'selected' : '' }}>Por soles</option>
+            </select>
+
+            <div id="campo-cantidad-{{ $item['producto']->id }}" {{ $item['tipo_venta'] === 'soles' ? 'hidden' : '' }}>
+                <label>¿Cuántas unidades deseas?</label>
+                <input
+                    type="number"
+                    name="cantidad"
+                    min="1"
+                    max="10000"
+                    value="{{ $item['cantidad'] }}"
+                    {{ $item['tipo_venta'] === 'soles' ? 'disabled' : 'required' }}
+                    style="width:100%;padding:12px;margin:10px 0;border:1px solid #ccc;border-radius:8px;"
+                >
+            </div>
+
+            <div id="campo-soles-{{ $item['producto']->id }}" {{ $item['tipo_venta'] !== 'soles' ? 'hidden' : '' }}>
+                <label>¿Cuántos soles deseas gastar?</label>
+                <input
+                    type="number"
+                    name="importe"
+                    min="0.01"
+                    max="100000"
+                    step="0.01"
+                    value="{{ number_format($item['tipo_venta'] === 'soles' ? $item['importe_solicitado'] : $item['subtotal'], 2, '.', '') }}"
+                    {{ $item['tipo_venta'] !== 'soles' ? 'disabled' : 'required' }}
+                    style="width:100%;padding:12px;margin:10px 0;border:1px solid #ccc;border-radius:8px;"
+                >
+            </div>
+
+            <button class="actualizar" type="submit">
+                Actualizar carrito
+            </button>
+        </form>
+    </div>
+</div>
+<form action="{{ route('carrito.eliminar', $item['producto']) }}" method="POST">
+                        @csrf
+                        @method('DELETE')
+
+                        <button class="eliminar" type="submit">
+                            Eliminar producto
+                        </button>
+                    </form>
+
+                </article>
+            @endforeach
+
+        </section>
+
+        <section class="resumen">
+            <div class="total">
+                <span>Total</span>
+                <span>S/ {{ number_format($total, 2) }}</span>
+            </div>
+
+            <a class="boton seguir" href="{{ route('catalogo') }}">
+                Seguir comprando
+            </a>
+        </section>
+
+    @else
+        <section class="contenedor vacio">
+            <h2>Tu carrito está vacío</h2>
+            <p class="subtitulo">Todavía no has agregado productos.</p>
+            <a class="boton seguir" href="{{ route('catalogo') }}">
+                Ver catálogo
+            </a>
+        </section>
+    @endif
+</main>
+<script>
+function cambiarModoCompra(id) {
+    const selector = document.getElementById('tipo-' + id);
+    const campoCantidad = document.getElementById('campo-cantidad-' + id);
+    const campoSoles = document.getElementById('campo-soles-' + id);
+
+    const inputCantidad = campoCantidad.querySelector('input');
+    const inputSoles = campoSoles.querySelector('input');
+
+    const comprarPorCantidad = selector.value === 'cantidad';
+
+    campoCantidad.hidden = !comprarPorCantidad;
+    campoSoles.hidden = comprarPorCantidad;
+
+    inputCantidad.disabled = !comprarPorCantidad;
+    inputSoles.disabled = comprarPorCantidad;
+
+    inputCantidad.required = comprarPorCantidad;
+    inputSoles.required = !comprarPorCantidad;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.selector-modo-compra').forEach(function (selector) {
+        cambiarModoCompra(selector.dataset.producto);
+    });
+});
+</script>
+
+</body>
+</html>

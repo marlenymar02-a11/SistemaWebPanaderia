@@ -1,0 +1,107 @@
+.iti {
+    width: 100%;
+    min-width: 0;
+}
+
+.iti input {
+    width: 100%;
+    min-height: 38px;
+}
+
+.iti__selected-country {
+    background-color: #F7F2EA;
+}
+
+.iti__country-list {
+    z-index: 2050;
+}
+
+.iti input.is-invalid {
+    border-color: #dc3545;
+}
+/* Alineación del icono y selector telefónico */
+.input-group > .iti {
+    flex: 1 1 0%;
+    width: 1%;
+    min-width: 0;
+}
+
+.input-group > .iti input {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+}
+
+.input-group > .input-group-text {
+    flex: 0 0 auto;
+}
+
+
+/* Selector internacional sin sombreado */
+.iti__selected-country {
+    background: #fff !important;
+    box-shadow: none !important;
+}
+
+.iti__selected-country:hover,
+.iti__selected-country:focus {
+    background: #fff !important;
+}
+
+.iti__selected-country-primary {
+    background: #fff !important;
+}
+
+/* Campo telefónico limpio */
+.iti input {
+    background-color: #fff !important;
+    box-shadow: none !important;
+}
+
+/* Evitar sombreado del selector */
+.iti__selected-country:focus-visible {
+    outline: 2px solid #D99A45;
+    outline-offset: -2px;
+}
+
+
+/* Selector telefónico: diseño limpio y separado */
+.input-group > .iti {
+    flex: 1 1 0%;
+    width: 1%;
+    min-width: 0;
+    border: 1px solid #ced4da;
+    border-radius: 0 6px 6px 0;
+    background: #fff;
+}
+
+.input-group > .iti input {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    border: 0 !important;
+    border-radius: 0 6px 6px 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+}
+
+.iti__selected-country,
+.iti__selected-country:hover,
+.iti__selected-country:focus {
+    background: #fff !important;
+    box-shadow: none !important;
+}
+
+.iti__country-container {
+    border-right: 1px solid #ced4da;
+}
+
+.input-group > .iti:focus-within {
+    border-color: #D99A45;
+    box-shadow: 0 0 0 0.15rem rgba(217, 154, 69, 0.15);
+}
+
+.iti input.is-invalid {
+    border-color: transparent !important;
+}
+

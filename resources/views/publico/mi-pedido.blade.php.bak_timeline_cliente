@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Detalle del pedido | Panadería Marisol</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #493426; background: #f8f1e7; }
+        .contenedor { max-width: 850px; margin: 35px auto; padding: 0 18px; }
+        .panel { background: #fffefa; border: 1px solid #eadfce; border-radius: 17px; padding: 25px; margin-bottom: 18px; }
+        .marca { font-size: 22px; font-weight: 800; color: #70452f; margin-bottom: 20px; }
+        h1, h2 { color: #68432f; }
+        .dato { color: #806e5e; line-height: 1.7; }
+        .estado { display: inline-block; padding: 7px 12px; border-radius: 20px; background: #f3e8d8; color: #765039; font-weight: 700; }
+        .estado-entrega { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 22px; font-size: 14px; font-weight: 800; margin: 5px 0 12px; }
+        .estado-entrega.completado { background: #e5f4e9; color: #287344; }
+        .estado-entrega.pendiente { background: #fff3dc; color: #986b20; }
+        .estado-entrega .simbolo { font-size: 18px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 8px; border-bottom: 1px solid #eadfce; text-align: left; }
+        th { color: #765039; }
+        .derecha { text-align: right; }
+        .total { font-size: 22px; font-weight: 800; color: #68432f; }
+        .boton { display: inline-block; padding: 12px 17px; border-radius: 10px; background: #765039; color: white; text-decoration: none; font-weight: 700; }
+        @media (max-width: 600px) { .contenedor { margin: 20px auto; } .panel { padding: 17px; } th, td { padding: 9px 5px; font-size: 13px; } }
+    </style>
+</head>
+<body>
+<main class="contenedor">
+    <section class="panel">
+        <div class="marca">Panadería Marisol</div>
+        <h1>Pedido {{ $pedido->codigo }}</h1>
+        <div class="estado-entrega {{ $pedido->estado_entrega === 'entregado' ? 'completado' : 'pendiente' }}">
+    <span class="simbolo">{{ $pedido->estado_entrega === 'entregado' ? '✓' : '◷' }}</span>
+    {{ $pedido->estado_entrega === 'entregado' ? 'Entregado' : 'Pendiente de entrega' }}
+</div>
+
+        <p class="dato">
+            Fecha de registro: {{ $pedido->created_at?->format('d/m/Y H:i') ?? '—' }}<br>
+            Fecha de entrega: {{ $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por coordinar' }}<br>
+            Tipo de entrega: {{ $pedido->tipo_entrega === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}<br>
+            Medio de pago: {{ $pedido->modalidad_pago }}<br>
+            Estado del pago: {{ ucfirst($pedido->estado_pago ?? 'pendiente') }}
+        </p>
+
+        @if($pedido->tipo_entrega === 'delivery' && $pedido->direccion_entrega)
+            <h2>Dirección de entrega</h2>
+            <p class="dato">{{ $pedido->direccion_entrega }}</p>
+        @endif
+    </section>
+
+    <section class="panel">
+        <h2>Productos de tu pedido</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th class="derecha">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($pedido->detalles as $detalle)
+                    <tr>
+                        <td>{{ $detalle->producto_nombre }}</td>
+                        <td>{{ $detalle->cantidad }} {{ $detalle->unidad_medida }}</td>
+                        <td class="derecha">S/ {{ number_format($detalle->subtotal, 2) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <p class="dato">Observaciones: {{ $pedido->observaciones ?: 'Sin observaciones' }}</p>
+        <p class="total derecha">Total: S/ {{ number_format($pedido->total, 2) }}</p>
+    </section>
+
+    <a class="boton" href="{{ route('mis-pedidos.comprobante', $pedido) }}">
+        Descargar comprobante PDF
+    </a>
+    <a class="boton" href="{{ route('mis-pedidos.index') }}">Volver a mis pedidos</a>
+</main>
+</body>
+</html>

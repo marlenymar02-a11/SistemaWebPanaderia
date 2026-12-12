@@ -1,0 +1,444 @@
+@extends('adminlte::page')
+
+@section('title', 'Contacto y redes sociales')
+
+@section('content_header')
+    <div class="contacto-page-title">
+        <span class="contacto-title-icon"><i class="fas fa-address-book"></i></span>
+        <h1>Contacto y redes sociales</h1>
+    </div>
+@stop
+
+@section('css')
+<style>
+    .contacto-page-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 2px 0 8px;
+    }
+
+    .contacto-page-title h1 {
+        font-size: 21px;
+        font-weight: 600;
+        color: #493629;
+        margin: 0;
+    }
+
+    .contacto-title-icon {
+        width: 29px;
+        height: 29px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #8b6748;
+        background: #f4ede4;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    .contacto-descripcion {
+        color: #887b6e;
+        font-size: 13px;
+        margin-bottom: 20px;
+    }
+
+    .contacto-subtitulo {
+        color: #624832;
+        font-size: 15px;
+        font-weight: 700;
+        margin: 22px 0 12px;
+    }
+
+    .contacto-subtitulo i {
+        color: #a17b52;
+        font-size: 14px;
+        margin-right: 6px;
+    }
+
+    .contacto-card {
+        background: #fff;
+        border: 1px solid #eee7df;
+        border-radius: 13px;
+        box-shadow: 0 2px 9px rgba(60, 35, 20, .035);
+        margin-bottom: 16px;
+        height: calc(100% - 16px);
+        overflow: hidden;
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+
+    .contacto-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(60, 35, 20, .08);
+    }
+
+    .contacto-card-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px 11px;
+        border-bottom: 1px solid #f2ede7;
+    }
+
+    .contacto-card-head h3 {
+        color: #493629;
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .contacto-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+        flex-shrink: 0;
+    }
+
+    .icon-whatsapp { background: #eaf5ed; color: #249653; }
+    .icon-telefono { background: #edf2fa; color: #4779bd; }
+    .icon-facebook { background: #edf2fc; color: #1877f2; }
+    .icon-instagram { background: #f9edf2; color: #ca5687; }
+    .icon-tiktok { background: #f0f0f0; color: #252525; }
+    .icon-youtube { background: #fbeeed; color: #df3028; }
+
+    .contacto-card-body {
+        padding: 15px 16px 16px;
+    }
+
+    .contacto-card .form-group {
+        margin-bottom: 12px;
+    }
+
+    .contacto-card label {
+        color: #675648;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 5px;
+    }
+
+    .contacto-card .form-control {
+        height: 36px;
+        border: 1px solid #e8e0d7;
+        border-radius: 7px;
+        font-size: 13px;
+        color: #514235;
+        padding: 7px 10px;
+    }
+
+    .contacto-card textarea.form-control {
+        height: auto;
+        min-height: 58px;
+        resize: vertical;
+    }
+
+    .contacto-card .form-control:focus {
+        border-color: #b99a77;
+        box-shadow: 0 0 0 2px rgba(185, 154, 119, .12);
+    }
+
+    .contacto-ayuda {
+        color: #999087;
+        font-size: 11px;
+        line-height: 1.5;
+        display: block;
+        margin-top: 5px;
+    }
+
+    .contacto-estado {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: #faf8f5;
+        border: 1px solid #f0ebe5;
+        border-radius: 8px;
+        padding: 9px 11px;
+        margin-top: 13px;
+    }
+
+    .contacto-estado span {
+        color: #695a4c;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .contacto-estado .custom-control {
+        min-height: 20px;
+        padding-left: 2.25rem;
+        margin: 0;
+    }
+
+    .contacto-estado .custom-control-label {
+        cursor: pointer;
+        margin: 0;
+    }
+
+    .contacto-estado .custom-control-label::before,
+    .contacto-estado .custom-control-label::after {
+        top: 0;
+    }
+
+    .contacto-card .custom-switch .custom-control-input:checked ~ .custom-control-label::before {
+        background-color: #8b6748;
+        border-color: #8b6748;
+    }
+
+    .contacto-guardar {
+        background: #795638;
+        border-color: #795638;
+        border-radius: 8px;
+        padding: 9px 19px;
+        font-size: 13px;
+        font-weight: 600;
+        box-shadow: none;
+    }
+
+    .contacto-guardar:hover {
+        background: #62432d;
+        border-color: #62432d;
+    }
+
+    .contacto-nota {
+        background: #faf7f2;
+        color: #796957;
+        border: 1px solid #eee5da;
+        border-radius: 8px;
+        padding: 11px 14px;
+        font-size: 12px;
+    }
+
+    @media (max-width: 576px) {
+        .contacto-page-title h1 {
+            font-size: 19px;
+        }
+
+        .contacto-subtitulo {
+            margin-top: 17px;
+        }
+    }
+</style>
+@stop
+
+@section('content')
+
+<div class="contacto-descripcion">
+    Administra los datos que tus clientes verán en el catálogo de Panadería Marisol.
+</div>
+
+@if(session('success'))
+    <div class="alert alert-success">
+        <i class="fas fa-check-circle mr-1"></i>
+        {{ session('success') }}
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="alert alert-danger">
+        <strong>Revisa los siguientes datos:</strong>
+        <ul class="mb-0 mt-2">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+<form method="POST" action="{{ route('admin.contacto.update') }}">
+    @csrf
+    @method('PUT')
+
+    <div class="contacto-subtitulo">
+        <i class="fas fa-phone-alt"></i> Medios de contacto
+    </div>
+
+    <div class="row">
+        {{-- WHATSAPP --}}
+        <div class="col-lg-6">
+            <div class="contacto-card">
+                <div class="contacto-card-head">
+                    <span class="contacto-icon icon-whatsapp">
+                        <i class="fab fa-whatsapp"></i>
+                    </span>
+                    <h3>WhatsApp</h3>
+                </div>
+
+                <div class="contacto-card-body">
+                    <div class="form-group">
+                        <label for="whatsapp">Número de WhatsApp</label>
+                        <input type="text" name="whatsapp" id="whatsapp"
+                            class="form-control"
+                            value="{{ old('whatsapp', $configuracion->whatsapp) }}"
+                            maxlength="30" placeholder="Ejemplo: 51987654321">
+                        <small class="contacto-ayuda">
+                            Incluye el código del país. Para Perú comienza con 51.
+                            No escribas + ni espacios.
+                        </small>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="mensaje_whatsapp">Mensaje inicial</label>
+                        <textarea name="mensaje_whatsapp" id="mensaje_whatsapp"
+                            class="form-control" rows="2" maxlength="500"
+                            placeholder="Hola, quisiera más información.">{{ old('mensaje_whatsapp', $configuracion->mensaje_whatsapp) }}</textarea>
+                    </div>
+
+                    <div class="contacto-estado">
+                        <span>Mostrar en el catálogo</span>
+                        <div class="custom-control custom-switch">
+                            <input type="checkbox" class="custom-control-input"
+                                id="whatsapp_activo" name="whatsapp_activo" value="1"
+                                {{ old('whatsapp_activo', $configuracion->whatsapp_activo) ? 'checked' : '' }}>
+                            <label class="custom-control-label" for="whatsapp_activo"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- TELEFONO --}}
+        <div class="col-lg-6">
+            <div class="contacto-card">
+                <div class="contacto-card-head">
+                    <span class="contacto-icon icon-telefono">
+                        <i class="fas fa-phone-alt"></i>
+                    </span>
+                    <h3>Teléfono</h3>
+                </div>
+
+                <div class="contacto-card-body">
+                    <div class="form-group">
+                        <label for="telefono">Número telefónico</label>
+                        <input type="text" name="telefono" id="telefono"
+                            class="form-control"
+                            value="{{ old('telefono', $configuracion->telefono) }}"
+                            maxlength="30" placeholder="Ingresa el número telefónico">
+                        <small class="contacto-ayuda">
+                            Introduce un número de entre 8 y 15 dígitos.
+                        </small>
+                    </div>
+
+                    <div class="contacto-estado">
+                        <span>Mostrar en el catálogo</span>
+                        <div class="custom-control custom-switch">
+                            <input type="checkbox" class="custom-control-input"
+                                id="telefono_activo" name="telefono_activo" value="1"
+                                {{ old('telefono_activo', $configuracion->telefono_activo) ? 'checked' : '' }}>
+                            <label class="custom-control-label" for="telefono_activo"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="contacto-subtitulo">
+        <i class="fas fa-share-alt"></i> Redes sociales
+    </div>
+
+    @php
+        $redes = [
+            'facebook' => ['Facebook', 'facebook_url', 'facebook_activo', 'fab fa-facebook-f', 'icon-facebook'],
+            'instagram' => ['Instagram', 'instagram_url', 'instagram_activo', 'fab fa-instagram', 'icon-instagram'],
+            'tiktok' => ['TikTok', 'tiktok_url', 'tiktok_activo', 'fab fa-tiktok', 'icon-tiktok'],
+            'youtube' => ['YouTube', 'youtube_url', 'youtube_activo', 'fab fa-youtube', 'icon-youtube'],
+        ];
+    @endphp
+
+    <div class="row">
+        @foreach($redes as $clave => $red)
+            <div class="col-xl-3 col-md-6">
+                <div class="contacto-card">
+                    <div class="contacto-card-head">
+                        <span class="contacto-icon {{ $red[4] }}">
+                            <i class="{{ $red[3] }}"></i>
+                        </span>
+                        <h3>{{ $red[0] }}</h3>
+                    </div>
+
+                    <div class="contacto-card-body">
+                        <div class="form-group mb-0">
+                            <label for="{{ $red[1] }}">Enlace de {{ $red[0] }}</label>
+                            <input type="url" name="{{ $red[1] }}"
+                                id="{{ $red[1] }}" class="form-control"
+                                value="{{ old($red[1], $configuracion->{$red[1]}) }}"
+                                maxlength="255" placeholder="https://...">
+                        </div>
+
+                        <div class="contacto-estado">
+                            <span>Mostrar en el catálogo</span>
+                            <div class="custom-control custom-switch">
+                                <input type="checkbox" class="custom-control-input"
+                                    id="{{ $red[2] }}" name="{{ $red[2] }}" value="1"
+                                    {{ old($red[2], $configuracion->{$red[2]}) ? 'checked' : '' }}>
+                                <label class="custom-control-label" for="{{ $red[2] }}"></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    <div class="contacto-nota mb-3">
+        <i class="fas fa-info-circle mr-1"></i>
+        Solo se mostrarán en el catálogo los medios que tengan datos válidos y estén activados.
+    </div>
+
+    <div class="text-right mb-4">
+        <button type="submit" class="btn btn-primary contacto-guardar">
+            <i class="fas fa-save mr-1"></i>
+            Guardar cambios
+        </button>
+    </div>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const reglas = [
+        { campo: 'whatsapp', casilla: 'whatsapp_activo', validar: valor => /^[0-9]{8,15}$/.test(valor.trim()) },
+        { campo: 'telefono', casilla: 'telefono_activo', validar: valor => /^[0-9]{8,15}$/.test(valor.trim()) },
+        { campo: 'facebook_url', casilla: 'facebook_activo', validar: validarUrl },
+        { campo: 'instagram_url', casilla: 'instagram_activo', validar: validarUrl },
+        { campo: 'tiktok_url', casilla: 'tiktok_activo', validar: validarUrl },
+        { campo: 'youtube_url', casilla: 'youtube_activo', validar: validarUrl }
+    ];
+
+    function validarUrl(valor) {
+        const texto = valor.trim();
+        if (!texto) return false;
+
+        try {
+            const url = new URL(texto);
+            return ['http:', 'https:'].includes(url.protocol);
+        } catch (error) {
+            return false;
+        }
+    }
+
+    reglas.forEach(function (regla) {
+        const campo = document.getElementById(regla.campo);
+        const casilla = document.getElementById(regla.casilla);
+
+        if (!campo || !casilla) return;
+
+        function actualizarEstado() {
+            const valido = regla.validar(campo.value);
+            casilla.disabled = !valido;
+
+            if (!valido) casilla.checked = false;
+
+            const contenedor = casilla.closest('.contacto-estado');
+            if (contenedor) contenedor.style.opacity = valido ? '1' : '0.55';
+        }
+
+        campo.addEventListener('input', actualizarEstado);
+        campo.addEventListener('change', actualizarEstado);
+        actualizarEstado();
+    });
+});
+</script>
+@stop

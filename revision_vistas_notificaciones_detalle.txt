@@ -1,0 +1,2070 @@
+﻿
+
+========================================
+ARCHIVO: resources\views\vendor\adminlte\master.blade.php
+========================================
+@inject('layoutHelper', 'JeroenNoten\LaravelAdminLte\Helpers\LayoutHelper')
+@inject('assetHelper', 'JeroenNoten\LaravelAdminLte\Helpers\AssetHelper')
+
+@php
+    // Resolve the Laravel asset bundling mode.
+
+    $bundling = config('adminlte.laravel_asset_bundling', false);
+
+    // When the user bundles the assets on its own, the AdminLTE core stylesheet
+    // and script are expected to be part of the generated bundle.
+
+    $bundlesAdminlte = in_array($bundling, ['mix', 'vite', 'vite_js_only'], true);
+
+    // Resolve the location of every base asset. A null value means the asset
+    // is disabled on the configuration file.
+
+    $fontsCss = $assetHelper->fontsCss();
+    $overlayScrollbarsCss = $assetHelper->overlayScrollbarsCss();
+    $bootstrapIconsCss = $assetHelper->bootstrapIconsCss();
+    $adminlteCss = $bundlesAdminlte ? null : $assetHelper->adminlteCss();
+    $colorsCss = $bundlesAdminlte ? null : $assetHelper->colorsCss();
+
+    $overlayScrollbarsJs = $assetHelper->overlayScrollbarsJs();
+    $bootstrapJs = $assetHelper->bootstrapJs();
+    $adminlteJs = $bundlesAdminlte ? null : $assetHelper->adminlteJs();
+
+    // Bridge the Livewire navigation events to the AdminLTE lifecycle. The
+    // template binds Turbo on its own, but it knows nothing about Livewire.
+
+    $spaNavigation = config('adminlte.spa_navigation', true) !== false;
+
+    // Resolve the color mode setup. The 'authored' color mode is the one the
+    // page declares by itself, the 'auto' mode declares nothing and lets the
+    // client resolve the mode from the OS preference.
+
+    $colorMode = $layoutHelper->getColorMode();
+    $authoredColorMode = $colorMode === 'auto' ? null : $colorMode;
+    $rememberColorMode = (bool) config('adminlte.color_mode.remember', true);
+
+    // The OverlayScrollbars setup only makes sense when there is a sidebar.
+
+    $setupScrollbars = $overlayScrollbarsJs && ! $layoutHelper->isLayoutTopnavEnabled();
+
+    // Extra options for the OverlayScrollbars instance of the sidebar. They
+    // are merged into the 'scrollbars' object of its setup, so they may also
+    // override the ones the dedicated options above resolve.
+
+    $scrollbarOptions = config('adminlte.sidebar_scrollbar_options', []);
+
+    $scrollbarExtraOptions = is_array($scrollbarOptions) && ! empty($scrollbarOptions)
+        ? "\n".str_repeat(' ', 32).'...'.json_encode(
+            $scrollbarOptions,
+            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ).','
+        : '';
+
+    // The viewport width (in pixels) at or below which the OverlayScrollbars
+    // instance is not created, so touch scrolling is not disturbed.
+
+    $scrollbarDisableBelow = config('adminlte.sidebar_scrollbar_disable_below', 992);
+
+    $scrollbarDisableBelow = is_numeric($scrollbarDisableBelow)
+        ? 0 + $scrollbarDisableBelow
+        : 992;
+
+    // The theme (a class name) of the sidebar scrollbars. OverlayScrollbars
+    // expects a string here, anything else would be dropped by the plugin
+    // together with the rest of its 'scrollbars' options.
+
+    $scrollbarTheme = config('adminlte.sidebar_scrollbar_theme', 'os-theme-light');
+
+    $scrollbarTheme = is_string($scrollbarTheme) && trim($scrollbarTheme) !== ''
+        ? trim($scrollbarTheme)
+        : 'os-theme-light';
+
+    // The event that hides the sidebar scrollbars again. Only the tokens of
+    // the OverlayScrollbars plugin are accepted, so an unsupported one does
+    // not end up rejected (and reported on the console) by the plugin.
+
+    $scrollbarAutoHide = config('adminlte.sidebar_scrollbar_auto_hide', 'leave');
+
+    $scrollbarAutoHide = in_array($scrollbarAutoHide, ['never', 'scroll', 'leave', 'move'], true)
+        ? $scrollbarAutoHide
+        : 'leave';
+
+    // The 'crossorigin' attribute is only required on the assets served from
+    // an external origin (usually a CDN).
+
+    $crossOrigin = static function ($url) {
+        return preg_match('#^(https?:)?//#', (string) $url) ? ' crossorigin="anonymous"' : '';
+    };
+@endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" {!! $layoutHelper->makeHtmlData() !!}>
+
+<head>
+
+    {{-- Base Meta Tags --}}
+    <meta charset="utf-8">
+
+    @if(config('adminlte.color_mode.no_flash_script', true))
+        {{-- Theme Init (prevents a flash of the incorrect color mode on load) --}}
+        <script>
+            (() => {
+                'use strict';
+                const root = document.documentElement;
+
+                // Applications with their own theming opt out of AdminLTE's
+                // color mode entirely, here as well as in the bundle.
+                if (root.getAttribute('data-lte-color-mode') === 'off') {
+                    return;
+                }
+
+                const STORAGE_KEY = 'lte-theme';
+                const authored = @json($authoredColorMode);
+                let stored = null;
+
+                @if($rememberColorMode)
+                    try {
+                        stored = localStorage.getItem(STORAGE_KEY);
+                    } catch (e) {
+                        // localStorage may be unavailable (private mode, sandboxed iframe).
+                    }
+                @endif
+
+                // Mirror the precedence in color-mode.ts: the visitor's stored
+                // choice wins, then a theme this page declared itself, then the
+                // OS preference.
+                let resolved = 'light';
+
+                if (stored === 'dark' || stored === 'light') {
+                    resolved = stored;
+                } else if (authored === 'dark' || authored === 'light') {
+                    resolved = authored;
+                } else if (globalThis.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    resolved = 'dark';
+                }
+
+                root.setAttribute('data-bs-theme', resolved);
+                root.style.colorScheme = resolved;
+
+                // Flag values computed here, so the bundle does not mistake
+                // them for a theme the page declared and stop following the OS
+                // preference.
+                if (resolved !== authored) {
+                    root.setAttribute('data-lte-theme-resolved', '');
+                }
+            })();
+        </script>
+    @endif
+
+    {{-- Accessibility Meta Tags --}}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    @php($lightThemeColor = config('adminlte.color_mode.theme_color.light'))
+    @php($darkThemeColor = config('adminlte.color_mode.theme_color.dark'))
+
+    @if($lightThemeColor)
+        <meta name="theme-color" content="{{ $lightThemeColor }}" media="(prefers-color-scheme: light)">
+    @endif
+
+    @if($darkThemeColor)
+        <meta name="theme-color" content="{{ $darkThemeColor }}" media="(prefers-color-scheme: dark)">
+    @endif
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    {{-- Custom Meta Tags --}}
+    @yield('meta_tags')
+
+    {{-- Title --}}
+    <title>
+        @yield('title_prefix', config('adminlte.title_prefix', ''))
+        @yield('title', config('adminlte.title', 'AdminLTE 4'))
+        @yield('title_postfix', config('adminlte.title_postfix', ''))
+    </title>
+
+    {{-- Custom stylesheets (pre AdminLTE) --}}
+    @yield('adminlte_css_pre')
+
+    {{-- Web Fonts --}}
+    @isset($fontsCss)
+        <link rel="stylesheet" href="{{ $fontsCss }}"{!! $crossOrigin($fontsCss) !!}>
+    @endisset
+
+    {{-- Third Party Plugin (OverlayScrollbars) --}}
+    @isset($overlayScrollbarsCss)
+        <link rel="stylesheet" href="{{ $overlayScrollbarsCss }}"{!! $crossOrigin($overlayScrollbarsCss) !!}>
+    @endisset
+
+    {{-- Third Party Plugin (Bootstrap Icons) --}}
+    @isset($bootstrapIconsCss)
+        <link rel="stylesheet" href="{{ $bootstrapIconsCss }}"{!! $crossOrigin($bootstrapIconsCss) !!}>
+    @endisset
+
+    {{-- Base Stylesheets (depends on the Laravel asset bundling tool) --}}
+    @switch($bundling)
+        @case('mix')
+            <link rel="stylesheet" href="{{ mix(config('adminlte.laravel_css_path', 'css/app.css')) }}">
+        @break
+
+        @case('vite')
+            @vite([config('adminlte.laravel_css_path', 'resources/css/app.css'), config('adminlte.laravel_js_path', 'resources/js/app.js')])
+        @break
+
+        @case('vite_js_only')
+            @vite(config('adminlte.laravel_js_path', 'resources/js/app.js'))
+        @break
+
+        @default
+            {{-- Required Plugin (AdminLTE) --}}
+            @isset($adminlteCss)
+                <link rel="stylesheet" href="{{ $adminlteCss }}">
+            @endisset
+
+            {{-- Optional AdminLTE extended colors --}}
+            @isset($colorsCss)
+                <link rel="stylesheet" href="{{ $colorsCss }}">
+
+                {{-- The palette stylesheet provides no alert and no button
+                     families, so they are generated from its own tokens. --}}
+                @include('adminlte::partials.common.extended-colors')
+            @endisset
+    @endswitch
+
+    {{-- Extra Configured Plugins Stylesheets --}}
+    @include('adminlte::plugins', ['type' => 'css'])
+
+    {{-- Livewire Styles --}}
+    @if(config('adminlte.livewire'))
+        @livewireStyles
+    @endif
+
+    {{-- Custom CSS variables --}}
+    @include('adminlte::partials.common.css-variables')
+
+    {{-- Estilos maestros del sistema PanaderÃ­a --}}
+    {{-- Custom Stylesheets (post AdminLTE) --}}
+    @yield('adminlte_css')
+
+    {{-- Favicon --}}
+    @if(config('adminlte.use_ico_only'))
+        <link rel="shortcut icon" href="{{ asset('favicons/favicon.ico') }}" />
+    @elseif(config('adminlte.use_full_favicon'))
+        <link rel="shortcut icon" href="{{ asset('favicons/favicon.ico') }}" />
+        <link rel="apple-touch-icon" sizes="57x57" href="{{ asset('favicons/apple-icon-57x57.png') }}">
+        <link rel="apple-touch-icon" sizes="60x60" href="{{ asset('favicons/apple-icon-60x60.png') }}">
+        <link rel="apple-touch-icon" sizes="72x72" href="{{ asset('favicons/apple-icon-72x72.png') }}">
+        <link rel="apple-touch-icon" sizes="76x76" href="{{ asset('favicons/apple-icon-76x76.png') }}">
+        <link rel="apple-touch-icon" sizes="114x114" href="{{ asset('favicons/apple-icon-114x114.png') }}">
+        <link rel="apple-touch-icon" sizes="120x120" href="{{ asset('favicons/apple-icon-120x120.png') }}">
+        <link rel="apple-touch-icon" sizes="144x144" href="{{ asset('favicons/apple-icon-144x144.png') }}">
+        <link rel="apple-touch-icon" sizes="152x152" href="{{ asset('favicons/apple-icon-152x152.png') }}">
+        <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('favicons/apple-icon-180x180.png') }}">
+        <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicons/favicon-16x16.png') }}">
+        <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicons/favicon-32x32.png') }}">
+        <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('favicons/favicon-96x96.png') }}">
+        <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('favicons/android-icon-192x192.png') }}">
+        <link rel="manifest" crossorigin="use-credentials" href="{{ asset('favicons/manifest.json') }}">
+        <meta name="msapplication-TileColor" content="#ffffff">
+        <meta name="msapplication-TileImage" content="{{ asset('favicons/ms-icon-144x144.png') }}">
+    @endif
+
+<link rel="stylesheet" href="{{ asset('css/marisol.css') }}">
+</head>
+
+<body class="@yield('classes_body')" @yield('body_data')>
+
+    {{-- Body Content --}}
+    @yield('body')
+
+    {{-- The vendored bundles carry 'data-navigate-once' so a single page
+         navigation does not run them again. They register their delegated
+         listeners on the document at module scope and without an abort signal,
+         so a second execution leaves the listeners of the previous one behind,
+         orphaned and impossible to remove. The attribute is inert without
+         Livewire, and the inline scripts the package pushes are deliberately
+         left unmarked: those have to run again to reinitialize the plugins of
+         the new body. --}}
+
+    {{-- Third Party Plugin (OverlayScrollbars) --}}
+    @isset($overlayScrollbarsJs)
+        <script src="{{ $overlayScrollbarsJs }}"{!! $crossOrigin($overlayScrollbarsJs) !!} data-navigate-once></script>
+    @endisset
+
+    {{-- Required Plugin (Bootstrap 5) --}}
+    @isset($bootstrapJs)
+        <script src="{{ $bootstrapJs }}"{!! $crossOrigin($bootstrapJs) !!} data-navigate-once></script>
+    @endisset
+
+    {{-- Base Scripts (depends on the Laravel asset bundling tool) --}}
+    @switch($bundling)
+        @case('mix')
+            <script src="{{ mix(config('adminlte.laravel_js_path', 'js/app.js')) }}"></script>
+        @break
+
+        @case('vite')
+        @case('vite_js_only')
+        @break
+
+        @default
+            {{-- Required Plugin (AdminLTE) --}}
+            @isset($adminlteJs)
+                <script src="{{ $adminlteJs }}" data-navigate-once></script>
+            @endisset
+    @endswitch
+
+    {{-- Lifecycle helpers used by the inline scripts of the package --}}
+    @include('adminlte::partials.common.lifecycle')
+
+    @if($setupScrollbars)
+        {{-- OverlayScrollbars Configuration (main sidebar) --}}
+        <script>
+            (() => {
+                'use strict';
+                const SELECTOR_SIDEBAR_WRAPPER = '.sidebar-wrapper';
+                const Default = {
+                    scrollbarTheme: @json($scrollbarTheme),
+                    scrollbarAutoHide: @json($scrollbarAutoHide),
+                    scrollbarClickScroll: @json((bool) config('adminlte.sidebar_scrollbar_click_scroll', true)),
+                };
+
+                window._AdminLTE_Ready(function () {
+                    const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
+
+                    // Disable OverlayScrollbars on mobile devices to prevent
+                    // touch interference.
+                    const isMobile = window.innerWidth <= @json($scrollbarDisableBelow);
+
+                    if (
+                        sidebarWrapper &&
+                        typeof OverlayScrollbarsGlobal !== 'undefined' &&
+                        OverlayScrollbarsGlobal?.OverlayScrollbars !== undefined &&
+                        !isMobile
+                    ) {
+                        OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
+                            scrollbars: {
+                                theme: Default.scrollbarTheme,
+                                autoHide: Default.scrollbarAutoHide,
+                                clickScroll: Default.scrollbarClickScroll,{!! $scrollbarExtraOptions !!}
+                            },
+                        });
+                    }
+                });
+            })();
+        </script>
+    @endif
+
+    {{-- Extra Configured Plugins Scripts --}}
+    @include('adminlte::plugins', ['type' => 'js'])
+
+    {{-- Livewire Script --}}
+    @if(config('adminlte.livewire'))
+        @livewireScripts
+    @endif
+
+
+{{-- Notificaciones globales SweetAlert2 --}}
+
+@if (!request()->routeIs('perfil.contrasena', 'perfil.contrasena.actualizar'))
+
+    @if (session()->has('success'))
+        <div id="marisol-toast"
+             data-icon="success"
+             data-title="{{ session('success') }}"
+             hidden></div>
+    @elseif (session()->has('error'))
+        <div id="marisol-toast"
+             data-icon="error"
+             data-title="{{ session('error') }}"
+             hidden></div>
+    @elseif (session()->has('warning'))
+        <div id="marisol-toast"
+             data-icon="warning"
+             data-title="{{ session('warning') }}"
+             hidden></div>
+    @elseif (session()->has('info'))
+        <div id="marisol-toast"
+             data-icon="info"
+             data-title="{{ session('info') }}"
+             hidden></div>
+    @endif
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const notice = document.getElementById('marisol-toast');
+
+            if (!notice || typeof Swal === 'undefined') {
+                return;
+            }
+
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: notice.dataset.icon,
+                title: notice.dataset.title,
+                showConfirmButton: false,
+                timer: 4000,
+                timerProgressBar: true
+            });
+        });
+    </script>
+
+@endif
+
+    {{-- Custom Scripts --}}
+    @yield('adminlte_js')
+
+    {{-- Scripts adicionales de cada vista --}}
+
+</body>
+
+</html>
+
+
+
+
+========================================
+ARCHIVO: resources\views\vendor\adminlte\partials\navbar\navbar.blade.php
+========================================
+@inject('layoutHelper', 'JeroenNoten\LaravelAdminLte\Helpers\LayoutHelper')
+
+{{-- Main header (AdminLTE v4 navbar) --}}
+
+<nav class="app-header navbar {{ config('adminlte.classes_topnav_nav', 'navbar-expand') }} {{ config('adminlte.classes_topnav', 'bg-body') }}">
+
+    <div class="{{ config('adminlte.classes_topnav_container', 'container-fluid') }}">
+
+        {{-- Navbar left links --}}
+        <ul class="navbar-nav">
+            {{-- Left sidebar toggler link --}}
+            @include('adminlte::partials.navbar.menu-item-left-sidebar-toggler')
+
+            {{-- Configured left links --}}
+            @each('adminlte::partials.navbar.menu-item', $adminlte->menu('navbar-left'), 'item')
+
+            {{-- Custom left links --}}
+            @yield('content_top_nav_left')
+        </ul>
+
+        {{-- Navbar right links --}}
+        <ul class="navbar-nav ms-auto">
+            {{-- Custom right links --}}
+            @yield('content_top_nav_right')
+
+            {{-- Configured right links --}}
+            @each('adminlte::partials.navbar.menu-item', $adminlte->menu('navbar-right'), 'item')
+
+            {{-- User menu link --}}
+            @if(Auth::user())
+                @if(config('adminlte.usermenu_enabled'))
+                    @include('adminlte::partials.navbar.menu-item-dropdown-user-menu')
+                @else
+                    @include('adminlte::partials.navbar.menu-item-logout-link')
+                @endif
+            @endif
+
+            {{-- Right sidebar (offcanvas) toggler link --}}
+            @if($layoutHelper->isRightSidebarEnabled())
+                @include('adminlte::partials.navbar.menu-item-right-sidebar-toggler')
+            @endif
+        </ul>
+
+    </div>
+
+</nav>
+
+
+
+========================================
+ARCHIVO: resources\views\vendor\adminlte\partials\navbar\menu-item.blade.php
+========================================
+@inject('navbarItemHelper', 'JeroenNoten\LaravelAdminLte\Helpers\NavbarItemHelper')
+
+@if ($navbarItemHelper->isSearch($item))
+
+    {{-- Search form --}}
+    @include('adminlte::partials.navbar.menu-item-search-form')
+
+@elseif ($navbarItemHelper->isNotification($item))
+
+    {{-- Notification link --}}
+    <x-adminlte-navbar-notification
+        :id="$item['id']"
+        :href="$item['href']"
+        :icon="$item['icon']"
+        :icon-color="$item['icon_color'] ?? null"
+        :badge-label="$item['label'] ?? null"
+        :badge-color="$item['label_color'] ?? null"
+        :update-cfg="$item['update_cfg'] ?? null"
+        :enable-dropdown-mode="$item['dropdown_mode'] ?? null"
+        :dropdown-footer-label="$item['dropdown_flabel'] ?? null"
+    />
+
+@elseif ($navbarItemHelper->isFullscreen($item))
+
+    {{-- Fullscreen toggle widget --}}
+    @include('adminlte::partials.navbar.menu-item-fullscreen-widget')
+
+@elseif ($navbarItemHelper->isDarkmode($item))
+
+    {{-- Darkmode toggle widget --}}
+    <x-adminlte-navbar-darkmode-widget
+        :icon-enabled="$item['icon_enabled'] ?? null"
+        :color-enabled="$item['color_enabled'] ?? null"
+        :icon-disabled="$item['icon_disabled'] ?? null"
+        :color-disabled="$item['color_disabled'] ?? null"
+        :icon-auto="$item['icon_auto'] ?? null"
+        :color-auto="$item['color_auto'] ?? null"
+        :dropdown-mode="$item['dropdown_mode'] ?? null"
+    />
+
+@elseif ($navbarItemHelper->isSubmenu($item))
+
+    {{-- Dropdown menu --}}
+    @include('adminlte::partials.navbar.menu-item-dropdown-menu')
+
+@elseif ($navbarItemHelper->isLink($item))
+
+    {{-- Link --}}
+    @include('adminlte::partials.navbar.menu-item-link')
+
+@endif
+
+
+
+========================================
+ARCHIVO: resources\views\vendor\adminlte\components\layout\navbar-notification.blade.php
+========================================
+{{-- Navbar notification --}}
+
+@php
+    // The badge is announced by assistive technology when it is polled, so the
+    // live region is only required on that variant.
+
+    $isPolled = ! is_null($makeUpdateUrl()) && $makeUpdatePeriod() > 0;
+@endphp
+
+<li class="{{ $makeListItemClass() }}" id="{{ $id }}">
+
+    {{-- Link --}}
+    <a {{ $attributes->merge($makeAnchorDefaultAttrs()) }}>
+
+        {{-- Icon --}}
+        <i class="{{ $makeIconClass() }}" aria-hidden="true"></i>
+
+        {{-- Badge. The visually hidden suffix is a sibling of the badge, so
+             the periodic update (which rewrites the badge text) keeps it. --}}
+        @isset($badgeLabel)
+            <span class="{{ $makeBadgeClass() }}"@if($isPolled) aria-live="polite"@endif>{{ $badgeLabel }}</span>
+            <span class="visually-hidden">{{ __('adminlte::adminlte.notifications') }}</span>
+        @endisset
+
+    </a>
+
+    {{-- Dropdown Menu --}}
+    @if($enableDropdownMode)
+
+        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end">
+
+            {{-- Custom dropdown content provided by external source --}}
+            <div class="adminlte-dropdown-content"></div>
+
+            {{-- Dropdown divider --}}
+            <div class="dropdown-divider"></div>
+
+            {{-- Dropdown footer with link --}}
+            <a href="{{ $attributes->get('href') ?: '#' }}" class="dropdown-item dropdown-footer">
+                @isset($dropdownFooterLabel)
+                    {{ $dropdownFooterLabel }}
+                @else
+                    <i class="bi bi-search"></i>
+                @endisset
+            </a>
+
+        </div>
+
+    @endif
+
+</li>
+
+{{-- If required, update the notification periodically --}}
+
+@if ($isPolled)
+@push('js')
+<script>
+
+    window._AdminLTE_Ready(() => {
+
+        const updateNotification = (nLink) => {
+            fetch("{{ $makeUpdateUrl() }}")
+                .then((response) => response.json())
+                .then((data) => nLink.update(data))
+                .catch((err) => console.warn('AdminLTE: the notification "{{ $id }}" could not be updated.', err));
+        };
+
+        const nLink = new _AdminLTE_NavbarNotification("{{ $id }}");
+        updateNotification(nLink);
+
+        // The timer is registered once per javascript context. A single page
+        // navigation re-executes this script, and a second timer would keep
+        // polling next to the first one, so a long session would turn into a
+        // request storm. One timer is enough: the notification resolves its
+        // element by id on every tick, so it keeps serving the swapped body.
+
+        window._AdminLTE_Once('navbar-notification-{{ $id }}', () => {
+            setInterval(updateNotification, {{ $makeUpdatePeriod() }}, nLink);
+        });
+
+    });
+
+</script>
+@endpush
+@endif
+
+{{-- Register Javascript utility class for this component --}}
+
+@once
+@push('js')
+<script>
+
+    class _AdminLTE_NavbarNotification {
+
+        constructor(target)
+        {
+            this.target = target;
+        }
+
+        update(data)
+        {
+            const t = document.querySelector(`li#${this.target}`);
+
+            if (! t || ! data) {
+                return;
+            }
+
+            const badge = t.querySelector('.navbar-badge');
+            const icon = t.querySelector('.nav-link > i');
+            const dropdown = t.querySelector('.adminlte-dropdown-content');
+
+            // Update the badge label.
+
+            if (badge) {
+                badge.textContent = (data.label && data.label > 0) ? data.label : '';
+            }
+
+            // Update the badge color (Bootstrap 5: bg-* instead of badge-*).
+
+            if (data.label_color && badge) {
+                badge.className = badge.className.replace(/\bbg-\S+/g, '');
+                badge.classList.add(`bg-${data.label_color}`);
+            }
+
+            // Update the icon color.
+
+            if (data.icon_color && icon) {
+                icon.className = icon.className.replace(/\btext-\S+/g, '');
+                icon.classList.add(`text-${data.icon_color}`);
+            }
+
+            // Update the dropdown content.
+
+            if (data.dropdown && dropdown) {
+                dropdown.innerHTML = data.dropdown;
+            }
+        }
+    }
+
+</script>
+@endpush
+@endonce
+
+
+
+========================================
+ARCHIVO: resources\views\publico\mis-pedidos.blade.php
+========================================
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis pedidos | PanaderÃ­a Marisol</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #493426; background: #f8f1e7; }
+        .contenedor { max-width: 1050px; margin: 35px auto; padding: 0 18px; }
+        .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; margin-bottom: 25px; }
+        .marca { font-size: 22px; font-weight: 800; color: #70452f; }
+        h1 { margin: 8px 0; font-size: 28px; color: #68432f; }
+        .subtitulo { color: #806e5e; }
+        .boton { display: inline-block; padding: 11px 17px; border-radius: 10px; background: #765039; color: white; text-decoration: none; font-weight: 700; }
+        .pedido { background: #fffefa; border: 1px solid #eadfce; border-radius: 16px; padding: 22px; margin-bottom: 15px; box-shadow: 0 5px 18px #51351a0b; }
+        .fila { display: flex; justify-content: space-between; gap: 15px; flex-wrap: wrap; }
+        .codigo { font-size: 18px; font-weight: 800; color: #70452f; }
+        .dato { margin: 10px 0; color: #806e5e; line-height: 1.5; }
+        .total { font-size: 20px; font-weight: 800; color: #493426; }
+        .estado { display: inline-block; padding: 6px 10px; border-radius: 20px; background: #f3e8d8; color: #765039; font-size: 13px; font-weight: 700; }
+        .estado-entrega { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 20px; font-size: 13px; font-weight: 800; }
+        .estado-entrega.completado { background: #e5f4e9; color: #287344; }
+        .estado-entrega.pendiente { background: #fff3dc; color: #986b20; }
+        .estado-entrega .simbolo { font-size: 16px; }
+        .seguimiento-resumen {
+            margin-top: 17px;
+            padding: 13px 15px;
+            background: #fbf7f0;
+            border: 1px solid #eee2d1;
+            border-radius: 12px;
+        }
+        .seguimiento-resumen strong {
+            display: block;
+            color: #68432f;
+            margin-bottom: 5px;
+        }
+        .seguimiento-resumen p {
+            margin: 0;
+            color: #806e5e;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .vacio { background: #fffefa; border: 1px solid #eadfce; border-radius: 16px; padding: 35px; text-align: center; }
+        .paginacion { margin: 22px 0; }
+        @media (max-width: 600px) { .contenedor { margin: 22px auto; } .pedido { padding: 17px; } h1 { font-size: 24px; } }
+    </style>
+</head>
+<body>
+<main class="contenedor">
+    <header class="cabecera">
+        <div>
+            <div class="marca">PanaderÃ­a Marisol</div>
+            <h1>Mis pedidos</h1>
+            <div class="subtitulo">Consulta tus compras y el estado de cada pedido.</div>
+        </div>
+        <a class="boton" href="{{ route('catalogo') }}">Volver al catÃ¡logo</a>
+    </header>
+
+    @forelse($pedidos as $pedido)
+        <article class="pedido">
+            <div class="fila">
+                <div class="codigo">{{ $pedido->codigo }}</div>
+                @php
+    $estadoEntregaCliente = $pedido->estado_entrega ?? 'pendiente_preparacion';
+
+    if ($pedido->estado_pedido === 'pendiente') {
+        $textoEntregaCliente = 'Esperando confirmaciÃ³n';
+        $claseEntregaCliente = 'pendiente';
+        $simboloEntregaCliente = 'â—·';
+    } elseif ($estadoEntregaCliente === 'entregado') {
+        $textoEntregaCliente = 'Entregado';
+        $claseEntregaCliente = 'completado';
+        $simboloEntregaCliente = 'âœ“';
+    } elseif ($estadoEntregaCliente === 'en_camino') {
+        $textoEntregaCliente = 'En camino';
+        $claseEntregaCliente = 'pendiente';
+        $simboloEntregaCliente = 'â—·';
+    } elseif ($estadoEntregaCliente === 'listo_despacho') {
+        $textoEntregaCliente = $pedido->tipo_entrega === 'delivery' ? 'Pedido preparado' : 'Listo para recoger';
+        $claseEntregaCliente = 'completado';
+        $simboloEntregaCliente = 'âœ“';
+    } else {
+        $textoEntregaCliente = 'Preparando pedido';
+        $claseEntregaCliente = 'pendiente';
+        $simboloEntregaCliente = 'â—·';
+    }
+@endphp
+<span class="estado-entrega {{ $claseEntregaCliente }}">
+    <span class="simbolo">{{ $simboloEntregaCliente }}</span>
+    {{ $textoEntregaCliente }}
+</span>
+<div class="seguimiento-resumen">
+    <strong>Seguimiento de tu pedido</strong>
+    <p>
+        @if($pedido->estado_pedido === 'pendiente')
+            Hemos recibido tu pedido. Estamos esperando su confirmaciÃ³n.
+        @elseif($estadoEntregaCliente === 'entregado')
+            Tu pedido ha sido entregado. Â¡Gracias por tu compra!
+        @elseif($estadoEntregaCliente === 'en_camino')
+            Tu pedido estÃ¡ en camino hacia la direcciÃ³n indicada.
+        @elseif($estadoEntregaCliente === 'listo_despacho')
+            {{ $pedido->tipo_entrega === 'delivery' ? 'Tu pedido estÃ¡ preparado para salir a reparto.' : 'Tu pedido estÃ¡ listo para recoger en tienda.' }}
+        @else
+            Tu pedido estÃ¡ en proceso de preparaciÃ³n.
+        @endif
+    </p>
+</div>
+    {{ $pedido->estado_entrega === 'entregado' ? 'Entregado' : 'Pendiente' }}
+</span>
+            </div>
+
+            <p class="dato">
+                Registrado: {{ $pedido->created_at?->format('d/m/Y H:i') ?? 'â€”' }}<br>
+                Fecha de entrega: {{ $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por coordinar' }}<br>
+                Entrega: {{ $pedido->tipo_entrega === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}<br>
+                Estado del pago: {{ ucfirst($pedido->estado_pago ?? 'pendiente') }}
+            </p>
+
+            <div class="fila">
+                <div class="total">S/ {{ number_format($pedido->total, 2) }}</div>
+                <a class="boton" href="{{ route('mis-pedidos.show', $pedido) }}">Ver detalle</a>
+                <a class="boton" href="{{ route('mis-pedidos.comprobante', $pedido) }}">Descargar PDF</a>
+            </div>
+        </article>
+    @empty
+        <div class="vacio">
+            <h2>AÃºn no tienes pedidos</h2>
+            <p class="subtitulo">Cuando realices una compra, aparecerÃ¡ aquÃ­.</p>
+            <a class="boton" href="{{ route('catalogo') }}">Explorar productos</a>
+        </div>
+    @endforelse
+
+    <div class="paginacion">
+        {{ $pedidos->links() }}
+    </div>
+</main>
+</body>
+</html>
+
+
+========================================
+ARCHIVO: resources\views\publico\mi-pedido.blade.php
+========================================
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Detalle del pedido | PanaderÃ­a Marisol</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #493426; background: #f8f1e7; }
+        .contenedor { max-width: 850px; margin: 35px auto; padding: 0 18px; }
+        .panel { background: #fffefa; border: 1px solid #eadfce; border-radius: 17px; padding: 25px; margin-bottom: 18px; }
+        .marca { font-size: 22px; font-weight: 800; color: #70452f; margin-bottom: 20px; }
+        h1, h2 { color: #68432f; }
+        .dato { color: #806e5e; line-height: 1.7; }
+        .estado { display: inline-block; padding: 7px 12px; border-radius: 20px; background: #f3e8d8; color: #765039; font-weight: 700; }
+        .estado-entrega { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 22px; font-size: 14px; font-weight: 800; margin: 5px 0 12px; }
+        .estado-entrega.completado { background: #e5f4e9; color: #287344; }
+        .estado-entrega.pendiente { background: #fff3dc; color: #986b20; }
+        .estado-entrega .simbolo { font-size: 18px; }
+        .seguimiento {
+            margin-top: 20px;
+            padding: 20px;
+            background: #fbf8f3;
+            border: 1px solid #eee2d1;
+            border-radius: 14px;
+        }
+        .seguimiento h2 {
+            margin: 0 0 7px;
+            font-size: 20px;
+        }
+        .seguimiento-intro {
+            margin: 0 0 20px;
+            color: #806e5e;
+            line-height: 1.5;
+        }
+        .etapa {
+            display: flex;
+            align-items: flex-start;
+            gap: 13px;
+            position: relative;
+            min-height: 65px;
+        }
+        .etapa:not(:last-child)::before {
+            content: "";
+            position: absolute;
+            left: 15px;
+            top: 32px;
+            width: 2px;
+            height: 34px;
+            background: #ded8ce;
+        }
+        .etapa.completada:not(:last-child)::before {
+            background: #65a77a;
+        }
+        .etapa-icono {
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 32px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #e9e5df;
+            color: #8b8175;
+            font-weight: 800;
+            font-size: 15px;
+        }
+        .etapa.completada .etapa-icono {
+            background: #e1f1e5;
+            color: #287344;
+        }
+        .etapa.actual .etapa-icono {
+            background: #f3e2bd;
+            color: #8b6120;
+            border: 2px solid #c49a61;
+        }
+        .etapa-texto {
+            padding: 5px 0 18px;
+        }
+        .etapa-texto strong {
+            display: block;
+            color: #8b8175;
+            font-size: 14px;
+        }
+        .etapa.completada .etapa-texto strong {
+            color: #287344;
+        }
+        .etapa.actual .etapa-texto strong {
+            color: #8b6120;
+        }
+        .etapa-texto small {
+            display: block;
+            margin-top: 3px;
+            color: #938779;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .etapa.actual .etapa-texto small {
+            color: #806e5e;
+        }
+        @media (max-width: 600px) {
+            .seguimiento { padding: 16px; }
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 8px; border-bottom: 1px solid #eadfce; text-align: left; }
+        th { color: #765039; }
+        .derecha { text-align: right; }
+        .total { font-size: 22px; font-weight: 800; color: #68432f; }
+        .boton { display: inline-block; padding: 12px 17px; border-radius: 10px; background: #765039; color: white; text-decoration: none; font-weight: 700; }
+        @media (max-width: 600px) { .contenedor { margin: 20px auto; } .panel { padding: 17px; } th, td { padding: 9px 5px; font-size: 13px; } }
+    </style>
+</head>
+<body>
+<main class="contenedor">
+    <section class="panel">
+        <div class="marca">PanaderÃ­a Marisol</div>
+        <h1>Pedido {{ $pedido->codigo }}</h1>
+        @php
+    $estadoEntregaCliente = $pedido->estado_entrega ?? 'pendiente_preparacion';
+$esDeliveryCliente = $pedido->tipo_entrega === 'delivery';
+
+if ($esDeliveryCliente) {
+    $etapasCliente = [
+        'Pedido recibido',
+        'Preparando pedido',
+        'Pedido preparado',
+        'En camino',
+        'Entregado',
+    ];
+
+    if ($pedido->estado_pedido === 'pendiente') {
+        $pasoActualCliente = 0;
+    } elseif ($estadoEntregaCliente === 'entregado') {
+        $pasoActualCliente = 4;
+    } elseif ($estadoEntregaCliente === 'en_camino') {
+        $pasoActualCliente = 3;
+    } elseif ($estadoEntregaCliente === 'listo_despacho') {
+        $pasoActualCliente = 2;
+    } else {
+        $pasoActualCliente = 1;
+    }
+} else {
+    $etapasCliente = [
+        'Pedido recibido',
+        'Preparando pedido',
+        'Listo para recoger',
+        'Entregado',
+    ];
+
+    if ($pedido->estado_pedido === 'pendiente') {
+        $pasoActualCliente = 0;
+    } elseif ($estadoEntregaCliente === 'entregado') {
+        $pasoActualCliente = 3;
+    } elseif ($estadoEntregaCliente === 'listo_despacho') {
+        $pasoActualCliente = 2;
+    } else {
+        $pasoActualCliente = 1;
+    }
+}
+@endphp
+
+<section class="seguimiento">
+    <h2>Seguimiento de tu pedido</h2>
+    <p class="seguimiento-intro">
+        @if($pedido->estado_pedido === 'pendiente')
+            Hemos recibido tu pedido y estamos esperando su confirmaciÃ³n.
+        @elseif($estadoEntregaCliente === 'entregado')
+            Â¡Tu pedido fue entregado correctamente!
+        @elseif($estadoEntregaCliente === 'en_camino')
+            Tu pedido estÃ¡ en camino. Pronto llegarÃ¡ a su destino.
+        @elseif($estadoEntregaCliente === 'listo_despacho')
+            {{ $esDeliveryCliente ? 'Tu pedido estÃ¡ preparado y listo para salir a reparto.' : 'Tu pedido estÃ¡ listo para recoger en nuestra tienda.' }}
+        @else
+            Estamos avanzando con tu pedido. AquÃ­ puedes consultar su progreso.
+        @endif
+    </p>
+
+    <div class="etapas">
+        @foreach($etapasCliente as $indiceEtapa => $nombreEtapa)
+            @php
+                $claseEtapa = $indiceEtapa < $pasoActualCliente
+                    ? 'completada'
+                    : ($indiceEtapa === $pasoActualCliente ? 'actual' : 'pendiente');
+            @endphp
+
+            <div class="etapa {{ $claseEtapa }}">
+                <div class="etapa-icono">
+                    @if($indiceEtapa < $pasoActualCliente)
+                        âœ“
+                    @elseif($indiceEtapa === $pasoActualCliente)
+                        â—
+                    @else
+                        {{ $indiceEtapa + 1 }}
+                    @endif
+                </div>
+                <div class="etapa-texto">
+                    <strong>{{ $nombreEtapa }}</strong>
+                    <small>
+                        @if($indiceEtapa < $pasoActualCliente)
+                            Etapa completada
+                        @elseif($indiceEtapa === $pasoActualCliente)
+                            @if($pedido->estado_pedido === 'pendiente')
+                                Pendiente de confirmaciÃ³n
+                            @else
+                                Estado actual de tu pedido
+                            @endif
+                        @else
+                            Pendiente
+                        @endif
+                    </small>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</section>
+
+        <p class="dato">
+            Fecha de registro: {{ $pedido->created_at?->format('d/m/Y H:i') ?? 'â€”' }}<br>
+            Fecha de entrega: {{ $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por coordinar' }}<br>
+            Tipo de entrega: {{ $pedido->tipo_entrega === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}<br>
+            Medio de pago: {{ $pedido->modalidad_pago }}<br>
+            Estado del pago: {{ ucfirst($pedido->estado_pago ?? 'pendiente') }}
+        </p>
+
+        @if($pedido->tipo_entrega === 'delivery' && $pedido->direccion_entrega)
+            <h2>DirecciÃ³n de entrega</h2>
+            <p class="dato">{{ $pedido->direccion_entrega }}</p>
+        @endif
+    </section>
+
+    <section class="panel">
+        <h2>Productos de tu pedido</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th class="derecha">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($pedido->detalles as $detalle)
+                    <tr>
+                        <td>{{ $detalle->producto_nombre }}</td>
+                        <td>{{ $detalle->cantidad }} {{ $detalle->unidad_medida }}</td>
+                        <td class="derecha">S/ {{ number_format($detalle->subtotal, 2) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <p class="dato">Observaciones: {{ $pedido->observaciones ?: 'Sin observaciones' }}</p>
+        <p class="total derecha">Total: S/ {{ number_format($pedido->total, 2) }}</p>
+    </section>
+
+    <a class="boton" href="{{ route('mis-pedidos.comprobante', $pedido) }}">
+        Descargar comprobante PDF
+    </a>
+    <a class="boton" href="{{ route('mis-pedidos.index') }}">Volver a mis pedidos</a>
+</main>
+</body>
+</html>
+
+
+========================================
+ARCHIVO: resources\views\publico\pedido-confirmado.blade.php
+========================================
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pedido registrado | PanaderÃ­a Marisol</title>
+    <style>
+        body { margin:0; min-height:100vh; display:grid; place-items:center; padding:20px; font-family:Arial,sans-serif; color:#493426; background:#f8f1e7; }
+        .panel { width:100%; max-width:560px; padding:35px; text-align:center; background:#fffefa; border:1px solid #eadfce; border-radius:20px; box-shadow:0 10px 35px #51351a15; }
+        .marca { font-size:22px; font-weight:800; color:#70452f; margin-bottom:25px; }
+        h1 { color:#68432f; font-size:27px; }
+        .codigo { padding:15px; margin:20px 0; border-radius:12px; background:#f8f0e5; font-size:22px; font-weight:800; letter-spacing:1px; }
+        .texto { color:#806e5e; line-height:1.6; }
+        .total { font-size:22px; font-weight:800; margin:20px 0; }
+        a { display:block; padding:14px; border-radius:11px; background:#765039; color:white; text-decoration:none; font-weight:800; margin-top:22px; }
+    </style>
+</head>
+<body>
+    <main class="panel">
+        <div class="marca">PanaderÃ­a Marisol</div>
+        <h1>Â¡Tu pedido fue registrado!</h1>
+        <p class="texto">Gracias, {{ $pedido->cliente_nombre }}. Guarda este cÃ³digo para consultar tu pedido.</p>
+        <div class="codigo">{{ $pedido->codigo }}</div>
+        <div class="total">S/ {{ number_format($pedido->total, 2) }}</div>
+        @if($pedido->modalidad_pago === 'Yape')
+            <p class="texto">Tu comprobante quedÃ³ pendiente de revisiÃ³n por la administraciÃ³n. El pedido todavÃ­a no figura como pagado.</p>
+        @else
+            <p class="texto">Tu pedido quedÃ³ registrado con pago en efectivo pendiente. PagarÃ¡s al recoger o recibirlo.</p>
+        @endif
+        <a href="{{ route('catalogo') }}">Volver al catÃ¡logo</a>
+    </main>
+</body>
+</html>
+
+
+========================================
+ARCHIVO: resources\views\publico\checkout.blade.php
+========================================
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Finalizar pedido | PanaderÃ­a Marisol</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        :root {
+            --cafe: #38291f;
+            --cafe-medio: #765039;
+            --dorado: #c49a61;
+            --texto: #49382d;
+            --suave: #8b796b;
+            --borde: #eee4d8;
+            --fondo: #faf7f1;
+        }
+
+        body {
+            margin: 0;
+            padding: 32px 18px;
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: var(--texto);
+            background:
+                linear-gradient(rgba(250,247,241,.94),rgba(250,247,241,.96)),
+                url('/images/fondo-login.jpg') center/cover fixed;
+        }
+
+        .pagina { max-width: 1080px; margin: auto; }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 34px;
+        }
+
+        .marca {
+            font-family: Georgia, serif;
+            font-size: 23px;
+            font-weight: 700;
+            color: var(--cafe);
+            letter-spacing: .2px;
+        }
+
+        a {
+            color: var(--cafe-medio);
+            text-decoration: none;
+            font-weight: 650;
+        }
+
+        a:hover { color: var(--dorado); }
+
+        h1 {
+            margin: 0 0 7px;
+            color: var(--cafe);
+            font-family: Georgia, serif;
+            font-size: 31px;
+        }
+
+        .subtitulo {
+            color: var(--suave);
+            margin: 0 0 26px;
+            font-size: 14px;
+        }
+
+        .columnas {
+            display: grid;
+            grid-template-columns: minmax(0, 1.55fr) minmax(290px, .85fr);
+            gap: 22px;
+            align-items: start;
+        }
+
+        .panel {
+            background: rgba(255,254,250,.97);
+            border: 1px solid var(--borde);
+            border-radius: 17px;
+            padding: 25px;
+            box-shadow: 0 8px 28px rgba(56,41,31,.055);
+        }
+
+        h2 {
+            margin: 0 0 18px;
+            color: var(--cafe);
+            font-family: Georgia, serif;
+            font-size: 19px;
+        }
+
+        .seccion { margin-top: 25px; }
+        .seccion:first-child { margin-top: 0; }
+
+        .separador {
+            height: 1px;
+            border: 0;
+            background: var(--borde);
+            margin: 23px 0;
+        }
+
+        label {
+            display: block;
+            margin: 14px 0 7px;
+            color: #5d493b;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 11px 13px;
+            border: 1px solid #e7ddd1;
+            border-radius: 9px;
+            background: #fff;
+            color: var(--texto);
+            font-family: inherit;
+            font-size: 14px;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--dorado);
+            box-shadow: 0 0 0 3px rgba(196,154,97,.13);
+        }
+
+        input[readonly] {
+            background: #f8f4ed;
+            color: #755c48;
+            font-weight: 600;
+        }
+
+        textarea { min-height: 78px; resize: vertical; }
+
+        .ayuda {
+            margin: 7px 0 0;
+            color: var(--suave);
+            font-size: 12px;
+            line-height: 1.55;
+        }
+
+        .error {
+            margin-top: 6px;
+            color: #a44739;
+            font-size: 12px;
+        }
+
+        .opcion {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 9px 0;
+            padding: 13px 15px;
+            border: 1px solid var(--borde);
+            border-radius: 11px;
+            background: #fffefa;
+            cursor: pointer;
+            transition: .2s;
+        }
+
+        .opcion:has(input:checked) {
+            border-color: var(--dorado);
+            background: #fcf7ee;
+            box-shadow: 0 0 0 2px rgba(196,154,97,.09);
+        }
+
+        .opcion input {
+            width: 16px;
+            height: 16px;
+            margin: 0;
+            accent-color: var(--cafe-medio);
+            flex-shrink: 0;
+        }
+
+        .opcion label {
+            margin: 0;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--cafe);
+        }
+
+        .alerta {
+            padding: 12px 14px;
+            border: 1px solid #efe0c8;
+            border-radius: 10px;
+            background: #fcf6eb;
+            color: #76583e;
+            font-size: 12px;
+            line-height: 1.55;
+            margin: 12px 0;
+        }
+
+        .yape-detalle {
+            padding: 15px;
+            margin-top: 13px;
+            border: 1px solid var(--borde);
+            border-radius: 12px;
+            background: #fffefa;
+        }
+
+        .yape-numero {
+            margin: 12px 0;
+            color: var(--cafe);
+            font-size: 15px;
+        }
+
+        .qr {
+            display: flex;
+            justify-content: center;
+            margin: 16px 0;
+        }
+
+        .qr img {
+            max-width: 210px;
+            max-height: 210px;
+            object-fit: contain;
+            padding: 8px;
+            border: 1px solid var(--borde);
+            border-radius: 12px;
+            background: white;
+        }
+
+        .resumen { position: sticky; top: 20px; }
+
+        .producto {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0e9df;
+            font-size: 13px;
+        }
+
+        .producto-nombre { line-height: 1.5; }
+        .producto-precio { white-space: nowrap; font-weight: 700; }
+
+        .resumen-fila {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 13px 0;
+            color: var(--suave);
+            font-size: 13px;
+        }
+
+        .resumen-total {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 8px;
+            padding: 17px 0 4px;
+            border-top: 1px solid var(--borde);
+            color: var(--cafe);
+            font-weight: 750;
+            font-size: 15px;
+        }
+
+        .importe {
+            color: var(--cafe-medio);
+            font-size: 25px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .boton {
+            width: 100%;
+            margin-top: 23px;
+            padding: 14px 18px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--cafe-medio);
+            color: white;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 750;
+            cursor: pointer;
+            transition: .2s;
+        }
+
+        .boton:hover:not(:disabled) {
+            background: var(--cafe);
+            transform: translateY(-1px);
+        }
+
+        .boton:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .nota-resumen {
+            margin-top: 14px;
+            color: var(--suave);
+            font-size: 11px;
+            line-height: 1.6;
+            text-align: center;
+        }
+
+        @media(max-width: 760px) {
+            body { padding: 22px 13px; }
+            .columnas { grid-template-columns: 1fr; }
+            .resumen { position: static; }
+            .panel { padding: 19px; }
+            h1 { font-size: 27px; }
+            header { gap: 12px; }
+            .marca { font-size: 19px; }
+        }
+
+        @media(max-width: 390px) {
+            header { align-items: flex-start; flex-direction: column; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="pagina">
+
+    <header>
+        <div class="marca">PanaderÃ­a Marisol</div>
+        <a href="{{ route('carrito.index') }}">â† Volver al carrito</a>
+    </header>
+
+    <h1>Finalizar pedido</h1>
+    <p class="subtitulo">Completa los detalles para preparar tu pedido.</p>
+
+    @if(session('error'))
+        <div class="alerta">{{ session('error') }}</div>
+    @endif
+
+    @if($errors->any())
+        <div class="alerta">Revisa los datos del formulario antes de continuar.</div>
+    @endif
+
+    <form method="POST" action="{{ route('checkout.store') }}" enctype="multipart/form-data">
+        @csrf
+
+        <div class="columnas">
+
+            <section class="panel">
+
+                <div class="seccion">
+                    <h2>Datos del cliente</h2>
+
+                    <label for="cliente_nombre">Nombre completo</label>
+                    <input id="cliente_nombre" value="{{ $usuario->name }}" readonly>
+
+                    @if(!empty($cliente->celular))
+                        <label>Celular de contacto</label>
+                        <input value="{{ $cliente->celular }}" readonly>
+                        <p class="ayuda">Usaremos el nÃºmero registrado en tu cuenta.</p>
+                    @else
+                        <label for="cliente_celular">Celular de contacto</label>
+                        <input
+                            id="cliente_celular"
+                            name="cliente_celular"
+                            value="{{ old('cliente_celular') }}"
+                            required
+                            maxlength="30"
+                            inputmode="tel"
+                            placeholder="Ejemplo: +51987654321"
+                        >
+                        @error('cliente_celular')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    @endif
+                </div>
+
+                <hr class="separador">
+
+                <div class="seccion">
+                    <h2>Tipo de entrega</h2>
+
+                    <label for="tipo_entrega">Â¿CÃ³mo deseas recibir tu pedido?</label>
+                    <select id="tipo_entrega" name="tipo_entrega" required>
+    <option value="recojo" @selected(!$deliveryActivo || old('tipo_entrega', 'recojo') !== 'delivery')>
+        Recojo en panader&iacute;a (gratis)
+    </option>
+    @if($deliveryActivo)
+        <option value="delivery" @selected(old('tipo_entrega') === 'delivery')>
+            Entrega a domicilio
+        </option>
+    @endif
+</select>
+
+@error('tipo_entrega')
+    <div class="error">{{ $message }}</div>
+@enderror
+
+                    <div id="direccion-contenedor" style="display:none">
+                        <label for="direccion_entrega">DirecciÃ³n de entrega</label>
+                        <textarea
+                            id="direccion_entrega"
+                            name="direccion_entrega"
+                            maxlength="500"
+                            placeholder="Escribe la direcciÃ³n donde recibirÃ¡s tu pedido"
+                        >{{ old('direccion_entrega', $cliente->direccion) }}</textarea>
+
+                        @error('direccion_entrega')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+
+                        <p class="ayuda">
+    @if($deliveryActivo)
+        Delivery disponible Ãºnicamente en la zona urbana de Yauri,
+        distrito de Espinar, Cusco. Tarifa: S/ {{ number_format($costoDelivery, 2) }}.
+    @else
+        Actualmente solo estÃ¡ disponible el recojo en panaderÃ­a.
+    @endif
+</p>
+                    </div>
+
+                    <label for="observaciones">Observaciones (opcional)</label>
+                    <textarea
+                        id="observaciones"
+                        name="observaciones"
+                        maxlength="1000"
+                        placeholder="AlgÃºn detalle adicional sobre tu pedido..."
+                    >{{ old('observaciones') }}</textarea>
+                </div>
+
+                
+                <hr class="separador">
+<div class="seccion">
+                    <h2>Fecha de entrega</h2>
+
+                    <label for="fecha_entrega">Â¿Para cuÃ¡ndo necesitas tu pedido?</label>
+                    <input
+                        type="date"
+                        id="fecha_entrega"
+                        name="fecha_entrega"
+                        value="{{ old('fecha_entrega', now()->toDateString()) }}"
+                        min="{{ now()->toDateString() }}"
+                        required
+                    >
+
+                    @error('fecha_entrega')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+
+                    <p class="ayuda">Puedes elegir hoy o cualquier fecha futura.</p>
+                    <label for="hora_entrega_solicitada">Hora de entrega</label>
+                    <select id="hora_entrega_solicitada" name="hora_entrega_solicitada" required>
+                        <option value="">Primero selecciona una fecha</option>
+                    </select>
+
+                    @error('hora_entrega_solicitada')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+
+                    <p class="ayuda">
+                        Selecciona la hora en que necesitas tu pedido.
+                        La panaderÃ­a confirmarÃ¡ la disponibilidad.
+                    </p>
+                </div>
+
+                <hr class="separador">
+
+                <div class="seccion">
+                    <h2>Medios de pago</h2>
+
+                    @if($yapeDisponible)
+                        <div class="opcion">
+                            <input
+                                type="radio"
+                                id="pago-yape"
+                                name="modalidad_pago"
+                                value="Yape"
+                                @checked(old('modalidad_pago', $yapeDisponible ? 'Yape' : 'Efectivo') === 'Yape')
+                                required
+                            >
+                            <label for="pago-yape">Yape</label>
+                        </div>
+                    @endif
+
+                    @if($efectivoDisponible)
+                        <div class="opcion">
+                            <input
+                                type="radio"
+                                id="pago-efectivo"
+                                name="modalidad_pago"
+                                value="Efectivo"
+                                @checked(old('modalidad_pago', $yapeDisponible ? 'Yape' : 'Efectivo') === 'Efectivo')
+                                @if(!$yapeDisponible) required @endif
+                            >
+                            <label for="pago-efectivo">Efectivo al recibir o recoger</label>
+                        </div>
+                    @endif
+
+                    @if(!$yapeDisponible && !$efectivoDisponible)
+                        <div class="error">
+                            Actualmente no hay medios de pago disponibles. ComunÃ­cate con la panaderÃ­a.
+                        </div>
+                    @endif
+
+                    @if($yapeDisponible)
+                        <div id="yape-contenedor" class="yape-detalle">
+
+                            <div class="alerta">
+                                Realiza el pago Ãºnicamente al nÃºmero o cÃ³digo QR oficial que aparece aquÃ­.
+                                Verifica que el destinatario sea la panaderÃ­a.
+                            </div>
+
+                            @if($configuracionYape->numero_yape)
+                                <p class="yape-numero">
+                                    <strong>NÃºmero de Yape:</strong>
+                                    {{ $configuracionYape->numero_yape }}
+                                </p>
+                            @endif
+
+                            @if($configuracionYape->qr_path)
+                                <div class="qr">
+                                    <img
+                                        src="{{ asset($configuracionYape->qr_path) }}"
+                                        alt="CÃ³digo QR oficial de Yape"
+                                    >
+                                </div>
+                            @endif
+
+                            <p class="ayuda">
+                                El comprobante no confirma automÃ¡ticamente el pago.
+                                La panaderÃ­a verificarÃ¡ que el dinero haya llegado a su cuenta.
+                            </p>
+
+
+                            <div class="campo-adelanto">
+                                <label for="monto_pago">Â¿CuÃ¡nto deseas pagar ahora?</label>
+
+                                <input
+                                    id="monto_pago"
+                                    type="number"
+                                    name="monto_pago"
+                                    min="0.01"
+                                    step="0.01"
+                                    max="{{ $total + $costoDelivery }}"
+                                    value="{{ old('monto_pago') }}"
+                                    placeholder="Ejemplo: 15.00"
+                                >
+
+                                <p class="ayuda">
+                                    Adelanto mÃ­nimo obligatorio:
+                                    <strong id="adelanto-minimo">S/ 0.00</strong>
+                                </p>
+
+
+                                @error('monto_pago')
+                                    <div class="error">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <label for="comprobante">Comprobante de Yape</label>
+                            <input
+                                id="comprobante"
+                                type="file"
+                                name="comprobante"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                            >
+
+                            <p class="ayuda">Formatos: JPG, PNG, WEBP o PDF. MÃ¡ximo 5 MB.</p>
+
+                            @error('comprobante')
+                                <div class="error">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    @endif
+
+                    @error('modalidad_pago')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+            </section>
+
+            <aside class="panel resumen">
+
+                <h2>Resumen de tu pedido</h2>
+
+                @foreach($items as $item)
+                    <div class="producto">
+                        <span class="producto-nombre">
+                            {{ $item['producto']->nombre }} Ã— {{ $item['cantidad'] }}
+                        </span>
+                        <strong class="producto-precio">
+                            S/ {{ number_format($item['subtotal'], 2) }}
+                        </strong>
+                    </div>
+                @endforeach
+
+                <div class="resumen-fila">
+                    <span>Subtotal</span>
+                    <strong>S/ {{ number_format($total, 2) }}</strong>
+                </div>
+
+                <div class="resumen-fila">
+    <span>Costo de delivery</span>
+    <strong id="resumen-entrega">
+        S/ {{ number_format($deliveryActivo && old('tipo_entrega', 'recojo') === 'delivery' ? $costoDelivery : 0, 2) }}
+    </strong>
+</div>
+
+<div class="resumen-total">
+    <span>Total a pagar</span>
+    <span class="importe" id="resumen-total">
+        S/ {{ number_format($total + ($deliveryActivo && old('tipo_entrega', 'recojo') === 'delivery' ? $costoDelivery : 0), 2) }}
+    </span>
+</div>
+
+
+<div class="resumen-fila">
+    <span id="texto-pago-ahora">Pagas ahora</span>
+    <strong id="resumen-adelanto">S/ 0.00</strong>
+</div>
+
+<div class="resumen-fila">
+    <span>Saldo restante por pagar</span>
+    <strong id="resumen-pendiente">S/ 0.00</strong>
+</div>
+
+
+<p class="nota-resumen" id="aviso-adelanto">
+    Si eliges efectivo, deberÃ¡s entregar el adelanto en la panaderÃ­a.
+    El pedido no se confirmarÃ¡ hasta completar el adelanto obligatorio.
+</p>
+
+
+<p class="nota-resumen">
+    El costo de entrega se suma al subtotal cuando eliges Delivery.
+    El recojo en panader&iacute;a no tiene costo adicional.
+</p>
+
+                <button class="boton" id="boton-registrar" type="submit">
+                    Registrar mi pedido
+                </button>
+
+            </aside>
+
+        </div>
+    </form>
+</div>
+
+
+<script>
+const tipoEntrega = document.getElementById('tipo_entrega');
+const direccion = document.getElementById('direccion-contenedor');
+const campoDireccion = document.getElementById('direccion_entrega');
+
+const fechaEntrega = document.getElementById('fecha_entrega');
+const horaEntrega = document.getElementById('hora_entrega_solicitada');
+
+const horariosRecojo = @json($horariosRecojo);
+const horariosDelivery = @json($horariosDelivery);
+const horaAnterior = @json(old('hora_entrega_solicitada', ''));
+
+const diasSemana = [
+    'domingo',
+    'lunes',
+    'martes',
+    'miercoles',
+    'jueves',
+    'viernes',
+    'sabado'
+];
+
+function actualizarHorarios() {
+    if (!fechaEntrega || !horaEntrega || !tipoEntrega) return;
+
+    const fecha = fechaEntrega.value;
+
+    horaEntrega.innerHTML = '';
+
+    const opcionInicial = document.createElement('option');
+    opcionInicial.value = '';
+    opcionInicial.textContent = 'Selecciona una hora disponible';
+    horaEntrega.appendChild(opcionInicial);
+
+    if (!fecha) return;
+
+    const partes = fecha.split('-').map(Number);
+    const fechaLocal = new Date(partes[0], partes[1] - 1, partes[2]);
+    const dia = diasSemana[fechaLocal.getDay()];
+
+    const horarios = tipoEntrega.value === 'delivery'
+        ? horariosDelivery
+        : horariosRecojo;
+
+    const franja = horarios[dia];
+
+    if (!franja || !franja.activo) {
+        opcionInicial.textContent = 'No hay entregas disponibles este dÃ­a';
+        return;
+    }
+
+    let inicio = 0;
+    let fin = 1430;
+
+    if (!franja.todo_el_dia) {
+        const partesInicio = (franja.hora_inicio || '00:00').split(':').map(Number);
+        const partesFin = (franja.hora_fin || '00:00').split(':').map(Number);
+
+        inicio = partesInicio[0] * 60 + partesInicio[1];
+        fin = partesFin[0] * 60 + partesFin[1];
+    }
+
+    const ahora = new Date();
+    const hoy = [
+        ahora.getFullYear(),
+        String(ahora.getMonth() + 1).padStart(2, '0'),
+        String(ahora.getDate()).padStart(2, '0')
+    ].join('-');
+
+    const esHoy = fecha === hoy;
+    const minutosActuales = ahora.getHours() * 60 + ahora.getMinutes();
+
+    let cantidad = 0;
+
+    for (let minutos = inicio; minutos <= fin; minutos += 30) {
+        if (esHoy && minutos <= minutosActuales) {
+            continue;
+        }
+
+        const horas = String(Math.floor(minutos / 60)).padStart(2, '0');
+        const minutosTexto = String(minutos % 60).padStart(2, '0');
+        const valor = horas + ':' + minutosTexto;
+
+        const opcion = document.createElement('option');
+        opcion.value = valor;
+        opcion.textContent = valor;
+
+        if (valor === horaAnterior) {
+            opcion.selected = true;
+        }
+
+        horaEntrega.appendChild(opcion);
+        cantidad++;
+    }
+
+    if (cantidad === 0) {
+        opcionInicial.textContent = 'No quedan horarios disponibles para esta fecha';
+    }
+}
+
+const pagoYape = document.getElementById('pago-yape');
+const pagoEfectivo = document.getElementById('pago-efectivo');
+
+const yape = document.getElementById('yape-contenedor');
+const comprobante = document.getElementById('comprobante');
+const montoPago = document.getElementById('monto_pago');
+const botonRegistrar = document.getElementById('boton-registrar');
+
+const subtotalPedido = @json((float) $total);
+const costoDelivery = @json((float) $costoDelivery);
+const maximoSinAdelanto = @json((float) $maximoSinAdelanto);
+const porcentajeAdelanto = @json((float) $porcentajeAdelanto);
+
+const resumenEntrega = document.getElementById('resumen-entrega');
+const resumenTotal = document.getElementById('resumen-total');
+const adelantoMinimoTexto = document.getElementById('adelanto-minimo');
+
+const resumenAdelanto = document.getElementById('resumen-adelanto');
+const resumenPendiente = document.getElementById('resumen-pendiente');
+const textoPagoAhora = document.getElementById('texto-pago-ahora');
+const avisoAdelanto = document.getElementById('aviso-adelanto');
+
+function obtenerTotal() {
+    const esDelivery = tipoEntrega && tipoEntrega.value === 'delivery';
+    return subtotalPedido + (esDelivery ? costoDelivery : 0);
+}
+
+function obtenerAdelantoMinimo(total) {
+    const esDelivery = tipoEntrega && tipoEntrega.value === 'delivery';
+
+    if (esDelivery || total > maximoSinAdelanto) {
+        return Math.round((total * porcentajeAdelanto / 100) * 100) / 100;
+    }
+
+    return 0;
+}
+
+
+function actualizarImportes() {
+    const total = obtenerTotal();
+    const adelantoMinimo = obtenerAdelantoMinimo(total);
+    const usaYape = pagoYape !== null && pagoYape.checked;
+
+    const importeYape = usaYape && montoPago
+        ? (parseFloat(montoPago.value) || 0)
+        : 0;
+
+    const importePendiente = usaYape
+        ? Math.max(0, total - importeYape)
+        : adelantoMinimo;
+
+    if (adelantoMinimoTexto) {
+        adelantoMinimoTexto.textContent =
+            'S/ ' + adelantoMinimo.toFixed(2);
+    }
+
+    if (resumenAdelanto) {
+        const importeMostrar = usaYape
+            ? importeYape
+            : adelantoMinimo;
+
+        resumenAdelanto.textContent =
+            'S/ ' + importeMostrar.toFixed(2);
+    }
+
+    if (textoPagoAhora) {
+        textoPagoAhora.textContent = usaYape
+            ? 'Pagas ahora por Yape'
+            : 'Adelanto pendiente de entregar';
+    }
+
+    if (resumenPendiente) {
+        resumenPendiente.textContent =
+            'S/ ' + importePendiente.toFixed(2);
+    }
+
+    if (textoFormaAdelanto) {
+        textoFormaAdelanto.textContent = usaYape
+            ? 'Saldo restante del pedido'
+            : 'Adelanto pendiente de entregar';
+    }
+
+    if (avisoAdelanto) {
+        avisoAdelanto.textContent = usaYape
+            ? 'Tu pago por Yape serÃ¡ verificado por la panaderÃ­a. El saldo restante se pagarÃ¡ al recoger o recibir el pedido.'
+            : (adelantoMinimo > 0
+                ? 'Debes entregar S/ ' + adelantoMinimo.toFixed(2) + ' en efectivo en la panaderÃ­a. El pedido no se confirmarÃ¡ hasta completar el adelanto obligatorio.'
+                : 'No necesitas adelanto para este pedido. Puedes pagar al recogerlo en la panaderÃ­a.');
+    }
+
+    if (montoPago) {
+        montoPago.max = total.toFixed(2);
+        montoPago.min = Math.max(0.01, adelantoMinimo).toFixed(2);
+
+        if (usaYape) {
+            montoPago.setCustomValidity('');
+
+            if (importeYape <= 0) {
+                montoPago.setCustomValidity(
+                    'Ingresa un importe mayor que S/ 0.'
+                );
+            } else if (importeYape < adelantoMinimo) {
+                montoPago.setCustomValidity(
+                    'El adelanto mÃ­nimo es S/ ' +
+                    adelantoMinimo.toFixed(2)
+                );
+            } else if (importeYape > total) {
+                montoPago.setCustomValidity(
+                    'El importe no puede superar el total.'
+                );
+            }
+        } else {
+            montoPago.setCustomValidity('');
+        }
+    }
+
+}
+
+
+function actualizarEntrega() {
+    if (!tipoEntrega) return;
+
+    const esDelivery = tipoEntrega.value === 'delivery';
+
+    actualizarHorarios();
+
+    if (direccion) {
+        direccion.style.display = esDelivery ? 'block' : 'none';
+    }
+
+    if (campoDireccion) {
+        campoDireccion.required = esDelivery;
+    }
+
+    const costo = esDelivery ? costoDelivery : 0;
+
+    if (resumenEntrega) {
+        resumenEntrega.textContent = 'S/ ' + costo.toFixed(2);
+    }
+
+    if (resumenTotal) {
+        resumenTotal.textContent =
+            'S/ ' + (subtotalPedido + costo).toFixed(2);
+    }
+
+    actualizarImportes();
+}
+
+function actualizarPago() {
+    const usaYape = pagoYape !== null && pagoYape.checked;
+
+    if (yape) {
+        yape.style.display = usaYape ? 'block' : 'none';
+    }
+
+    if (comprobante) {
+        comprobante.required = usaYape;
+
+        if (!usaYape) {
+            comprobante.value = '';
+        }
+    }
+
+    if (montoPago) {
+        montoPago.disabled = !usaYape;
+        montoPago.required = usaYape;
+    }
+
+    actualizarImportes();
+}
+
+if (tipoEntrega) {
+    tipoEntrega.addEventListener('change', actualizarEntrega);
+}
+
+if (fechaEntrega) {
+    fechaEntrega.addEventListener('change', actualizarHorarios);
+}
+
+document.querySelectorAll('input[name="modalidad_pago"]').forEach(el => {
+    el.addEventListener('change', actualizarPago);
+});
+
+if (montoPago) {
+    montoPago.addEventListener('input', actualizarImportes);
+}
+
+if (botonRegistrar) {
+    botonRegistrar.disabled = !pagoYape && !pagoEfectivo;
+}
+
+actualizarEntrega();
+actualizarPago();
+</script>
+
+
+</body>
+</html>

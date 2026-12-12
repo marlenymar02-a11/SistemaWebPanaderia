@@ -1,0 +1,2611 @@
+﻿
+
+========================================
+ARCHIVO: app\Models\User.php
+========================================
+<?php
+
+namespace App\Models;
+
+use App\Notifications\RestablecerContrasenaNotification;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Spatie\Permission\Traits\HasRoles;
+
+class User extends Authenticatable
+{
+    use HasFactory, Notifiable, HasRoles;
+
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'activo',
+        'desactivado_at',
+        'desactivado_por',
+        'motivo_desactivacion',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'activo' => 'boolean',
+            'desactivado_at' => 'datetime',
+        ];
+    }
+
+    public function cliente(): HasOne
+    {
+        return $this->hasOne(Cliente::class);
+    }
+
+    public function desactivadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'desactivado_por');
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new RestablecerContrasenaNotification($token));
+    }
+}
+
+
+========================================
+ARCHIVO: app\Models\Pedido.php
+========================================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Pedido extends Model
+{
+    protected $fillable = [
+        'codigo',
+        'cliente_id',
+        'cliente_nombre',
+        'cliente_celular',
+        'fecha_entrega',
+        'hora_entrega_solicitada',
+        'hora_entrega_acordada',
+        'repartidor_id',
+        'estado_entrega',
+        'constancia_entrega_archivo',
+        'recibido_por',
+        'observacion_entrega',
+        'entregado_en',
+        'entregado_por_id',
+        'tipo_entrega',
+        'direccion_entrega',
+        'modalidad_pago',
+        'subtotal',
+        'costo_entrega',
+        'total',
+        'adelanto_requerido',
+        'monto_pagado',
+        'saldo_pendiente',
+        'estado_pedido',
+        'estado_pago',
+        'observaciones',
+        'venta_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'fecha_entrega' => 'date',
+            'entregado_en' => 'datetime',
+            'subtotal' => 'decimal:2',
+            'costo_entrega' => 'decimal:2',
+            'total' => 'decimal:2',
+            'adelanto_requerido' => 'decimal:2',
+            'monto_pagado' => 'decimal:2',
+            'saldo_pendiente' => 'decimal:2',
+        ];
+    }
+
+    public function cliente(): BelongsTo
+    {
+        return $this->belongsTo(Cliente::class);
+    }
+
+    public function repartidor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'repartidor_id');
+    }
+
+    public function entregadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'entregado_por_id');
+    }
+
+    public function detalles(): HasMany
+    {
+        return $this->hasMany(PedidoDetalle::class);
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoPedido::class);
+    }
+
+    public function venta(): BelongsTo
+    {
+        return $this->belongsTo(Venta::class);
+    }
+}
+
+
+========================================
+ARCHIVO: app\Models\PagoPedido.php
+========================================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class PagoPedido extends Model
+{
+    protected $fillable = [
+        'pedido_id',
+        'medio_pago_id',
+        'tipo_pago',
+        'monto',
+        'estado',
+        'comprobante_archivo',
+        'referencia',
+        'pagado_en',
+        'observacion',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'monto' => 'decimal:2',
+            'pagado_en' => 'datetime',
+        ];
+    }
+
+    public function pedido(): BelongsTo
+    {
+        return $this->belongsTo(Pedido::class);
+    }
+
+    public function medioPago(): BelongsTo
+    {
+        return $this->belongsTo(MedioPago::class);
+    }
+}
+
+
+========================================
+ARCHIVO: app\Http\Controllers\PedidoController.php
+========================================
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MedioPago;
+use App\Models\ConfiguracionPago;
+use App\Models\ConfiguracionPedido;
+use App\Models\Pedido;
+use App\Models\Producto;
+use App\Support\TelefonoInternacional;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class PedidoController extends Controller
+{
+    private function obtenerItems()
+    {
+        $carrito = session()->get('carrito', []);
+
+        if (empty($carrito)) {
+            return [[], 0];
+        }
+
+        $productos = Producto::with('unidadMedida')
+            ->whereIn('id', array_keys($carrito))
+            ->where('activo', true)
+            ->get()
+            ->keyBy('id');
+
+        $items = [];
+        $total = 0;
+
+        foreach ($carrito as $id => $datos) {
+            if (!isset($productos[$id])) {
+                continue;
+            }
+
+            $producto = $productos[$id];
+
+            if (!is_array($datos)) {
+                $datos = ['cantidad' => (int) $datos];
+            }
+
+            $cantidad = max(1, (int) ($datos['cantidad'] ?? 1));
+            $presentacion = (float) $producto->cantidad_presentacion;
+            $precioPresentacion = (float) $producto->precio_presentacion;
+
+            if ($presentacion <= 0 || $precioPresentacion <= 0) {
+                continue;
+            }
+
+            $precioUnidad = round($precioPresentacion / $presentacion, 4);
+            $subtotal = round($precioUnidad * $cantidad, 2);
+
+            $items[] = [
+                'producto' => $producto,
+                'cantidad' => $cantidad,
+                'precio_unitario' => $precioUnidad,
+                'subtotal' => $subtotal,
+                'unidad' => $producto->unidadMedida?->abreviatura
+                    ?? $producto->unidadMedida?->nombre
+                    ?? 'unidad',
+            ];
+
+            $total += $subtotal;
+        }
+
+        return [$items, round($total, 2)];
+    }
+
+    public function checkout(Request $request)
+    {
+        $configuracionPedido = ConfiguracionPedido::first();
+
+        if (!($configuracionPedido?->pedidos_activos ?? true)) {
+            return redirect()->route('catalogo')
+                ->with('error', 'Por el momento no estamos recibiendo nuevos pedidos.');
+        }
+
+        [$items, $total] = $this->obtenerItems();
+
+        if (empty($items)) {
+            return redirect()->route('carrito.index')
+                ->with('error', 'Tu carrito estÃ¡ vacÃ­o o contiene productos no disponibles.');
+        }
+
+        $usuario = $request->user();
+        $cliente = $usuario->cliente;
+
+        if (!$cliente) {
+            $cliente = $usuario->cliente()->create();
+        }
+
+        $configuracionPedido = ConfiguracionPedido::first();
+
+        $deliveryActivo = (bool) ($configuracionPedido?->delivery_activo ?? true);
+        $costoDelivery = (float) ($configuracionPedido?->costo_delivery ?? 3.00);
+
+        $maximoSinAdelanto = (float) (
+            $configuracionPedido?->maximo_sin_adelanto ?? 20
+        );
+
+        $porcentajeAdelanto = (float) (
+            $configuracionPedido?->porcentaje_adelanto ?? 50
+        );
+
+        $configuracionYape = ConfiguracionPago::first();
+
+        $yapeDisponible = (bool) (
+            ($configuracionPedido?->permitir_yape ?? true) &&
+            $configuracionYape &&
+            $configuracionYape->activo &&
+            (
+                !empty($configuracionYape->numero_yape) ||
+                !empty($configuracionYape->qr_path)
+            ) &&
+            MedioPago::where('nombre', 'Yape')
+                ->where('activo', true)
+                ->exists()
+        );
+
+        $efectivoDisponible = (bool) (
+            ($configuracionPedido?->permitir_efectivo ?? true) &&
+            MedioPago::where('nombre', 'Efectivo')
+                ->where('activo', true)
+                ->exists()
+        );
+
+        $horariosRecojo = $configuracionPedido?->horario_recojo ?? [];
+        $horariosDelivery = $configuracionPedido?->horario_delivery ?? [];
+
+        return view('publico.checkout', compact(
+            'items',
+            'total',
+            'cliente',
+            'usuario',
+            'configuracionYape',
+            'yapeDisponible',
+            'efectivoDisponible',
+            'deliveryActivo',
+            'costoDelivery',
+            'maximoSinAdelanto',
+            'porcentajeAdelanto',
+            'horariosRecojo',
+            'horariosDelivery'
+        ));
+    }
+    public function misPedidos(Request $request)
+    {
+        $cliente = $request->user()->cliente;
+
+        if (!$cliente) {
+            $pedidos = Pedido::whereRaw('1 = 0')->paginate(10);
+
+            return view('publico.mis-pedidos', compact('pedidos'));
+        }
+
+        $pedidos = Pedido::where('cliente_id', $cliente->id)
+            ->latest()
+            ->paginate(10);
+
+        return view('publico.mis-pedidos', compact('pedidos'));
+    }
+
+    public function detalleCliente(Request $request, Pedido $pedido)
+    {
+        $cliente = $request->user()->cliente;
+
+        abort_unless(
+            $cliente && (int) $pedido->cliente_id === (int) $cliente->id,
+            404
+        );
+
+        $pedido->load('detalles', 'pagos');
+
+        return view('publico.mi-pedido', compact('pedido'));
+    }
+
+    public function descargarComprobante(Request $request, Pedido $pedido)
+    {
+        $cliente = $request->user()->cliente;
+
+        abort_unless(
+            $cliente && (int) $pedido->cliente_id === (int) $cliente->id,
+            404
+        );
+
+        $pedido->load(['detalles', 'pagos.medioPago']);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+            'publico.comprobante-pedido',
+            compact('pedido')
+        )->setPaper('a4');
+
+        return $pdf->download(
+            'Comprobante-' . $pedido->codigo . '.pdf'
+        );
+    }
+        public function store(Request $request)
+    {
+        $configuracionPedido = ConfiguracionPedido::first();
+
+        if (!($configuracionPedido?->pedidos_activos ?? true)) {
+            return redirect()->route('catalogo')
+                ->with('error', 'Por el momento no estamos recibiendo nuevos pedidos.');
+        }
+
+        [$items, $subtotal] = $this->obtenerItems();
+
+        if (empty($items)) {
+            return redirect()->route('carrito.index')
+                ->with('error', 'Tu carrito estÃ¡ vacÃ­o o contiene productos no disponibles.');
+        }
+
+        $usuario = $request->user();
+        $cliente = $usuario->cliente;
+
+        if (!$cliente) {
+            $cliente = $usuario->cliente()->create();
+        }
+
+        $configuracionPedido = ConfiguracionPedido::first();
+
+        $configuracionYape = ConfiguracionPago::first();
+
+        $yapeDisponible = (bool) (
+            ($configuracionPedido?->permitir_yape ?? true) &&
+            $configuracionYape &&
+            $configuracionYape->activo &&
+            (
+                !empty($configuracionYape->numero_yape) ||
+                !empty($configuracionYape->qr_path)
+            ) &&
+            MedioPago::where('nombre', 'Yape')->where('activo', true)->exists()
+        );
+
+        $efectivoDisponible = (bool) (
+            ($configuracionPedido?->permitir_efectivo ?? true) &&
+            MedioPago::where('nombre', 'Efectivo')->where('activo', true)->exists()
+        );
+
+        $celularPendiente = empty(trim((string) $cliente->celular));
+
+        $datos = $request->validate([
+            'cliente_celular' => [
+                $celularPendiente ? 'required' : 'nullable',
+                'string',
+                'max:30',
+            ],
+            'fecha_entrega' => [
+                'required',
+                'date',
+                'after_or_equal:today',
+            ],
+            'hora_entrega_solicitada' => [
+                'required',
+                'date_format:H:i',
+            ],
+            'tipo_entrega' => ['required', 'in:recojo,delivery'],
+            'direccion_entrega' => ['nullable', 'string', 'max:500'],
+            'modalidad_pago' => ['required', 'in:Yape,Efectivo'],
+            'monto_pago' => ['nullable', 'numeric', 'gt:0'],
+            'observaciones' => ['nullable', 'string', 'max:1000'],
+            'comprobante' => [
+                'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,webp,pdf',
+                'max:5120',
+            ],
+        ]);
+
+        $deliveryActivo = (bool) ($configuracionPedido?->delivery_activo ?? true);
+
+        if ($datos['tipo_entrega'] === 'delivery' && !$deliveryActivo) {
+            return back()->withErrors([
+                'tipo_entrega' => 'El servicio de Delivery no estÃ¡ disponible actualmente. Selecciona recojo en panaderÃ­a.',
+            ])->withInput();
+        }
+
+        // Validar el horario de entrega segÃºn el dÃ­a y modalidad.
+        $fechaEntrega = Carbon::parse($datos['fecha_entrega']);
+        $horaSolicitada = $datos['hora_entrega_solicitada'];
+
+        $diasSemana = [
+            1 => 'lunes',
+            2 => 'martes',
+            3 => 'miercoles',
+            4 => 'jueves',
+            5 => 'viernes',
+            6 => 'sabado',
+            7 => 'domingo',
+        ];
+
+        $diaSemana = $diasSemana[$fechaEntrega->dayOfWeekIso];
+
+        $nombreHorario = $datos['tipo_entrega'] === 'delivery'
+            ? 'horario_delivery'
+            : 'horario_recojo';
+
+        $horarios = $configuracionPedido?->{$nombreHorario} ?? [];
+        $franja = $horarios[$diaSemana] ?? null;
+
+        if (!$franja || !($franja['activo'] ?? false)) {
+            return back()->withErrors([
+                'fecha_entrega' => 'No hay entregas disponibles para la fecha seleccionada.',
+            ])->withInput();
+        }
+
+        $minutos = (int) substr($horaSolicitada, 3, 2);
+
+        if (!in_array($minutos, [0, 30], true)) {
+            return back()->withErrors([
+                'hora_entrega_solicitada' => 'Selecciona un horario disponible en intervalos de 30 minutos.',
+            ])->withInput();
+        }
+
+        if (!($franja['todo_el_dia'] ?? false)) {
+            $horaInicio = $franja['hora_inicio'] ?? null;
+            $horaFin = $franja['hora_fin'] ?? null;
+
+            if (
+                !$horaInicio ||
+                !$horaFin ||
+                $horaSolicitada < $horaInicio ||
+                $horaSolicitada > $horaFin
+            ) {
+                return back()->withErrors([
+                    'hora_entrega_solicitada' => 'La hora seleccionada estÃ¡ fuera del horario de atenciÃ³n.',
+                ])->withInput();
+            }
+        }
+
+        $fechaHoraSolicitada = Carbon::parse(
+            $fechaEntrega->toDateString() . ' ' . $horaSolicitada
+        );
+
+        if ($fechaHoraSolicitada->lessThanOrEqualTo(now())) {
+            return back()->withErrors([
+                'hora_entrega_solicitada' => 'Selecciona una hora futura para recibir tu pedido.',
+            ])->withInput();
+        }
+
+        $costoEntrega = $datos['tipo_entrega'] === 'delivery'
+            ? (float) ($configuracionPedido?->costo_delivery ?? 3.00)
+            : 0.00;
+
+        $costoEntrega = round($costoEntrega, 2);
+        $totalFinal = round($subtotal + $costoEntrega, 2);
+
+        $maximoSinAdelanto = (float) (
+            $configuracionPedido?->maximo_sin_adelanto ?? 20
+        );
+
+        $porcentajeAdelanto = (float) (
+            $configuracionPedido?->porcentaje_adelanto ?? 50
+        );
+
+        if ($porcentajeAdelanto < 0 || $porcentajeAdelanto > 100) {
+            throw new \RuntimeException('El porcentaje de adelanto configurado no es vÃ¡lido.');
+        }
+
+        $adelantoRequerido = (
+            $datos['tipo_entrega'] === 'delivery' ||
+            $totalFinal > $maximoSinAdelanto
+        )
+            ? round($totalFinal * ($porcentajeAdelanto / 100), 2)
+            : 0;
+                
+        $modalidadPago = $datos['modalidad_pago'];
+
+        $montoPagoYape = 0;
+
+        if ($modalidadPago === 'Yape') {
+            $montoPagoYape = round((float) ($datos['monto_pago'] ?? 0), 2);
+
+            if ($montoPagoYape <= 0) {
+                return back()->withErrors([
+                    'monto_pago' => 'El importe de Yape debe ser mayor que S/ 0.',
+                ])->withInput();
+            }            
+            
+            if ($montoPagoYape < $adelantoRequerido) {
+                return back()->withErrors([
+                    'monto_pago' => 'El importe debe ser como mÃ­nimo S/ ' .
+                        number_format($adelantoRequerido, 2) .
+                        ' para registrar este pedido.',
+                ])->withInput();
+            }
+
+            if ($montoPagoYape > $totalFinal) {
+                return back()->withErrors([
+                    'monto_pago' => 'El importe no puede superar el total del pedido.',
+                ])->withInput();
+            }
+        }        
+        if ($modalidadPago === 'Yape' && !$yapeDisponible) {
+            return back()->withErrors([
+                'modalidad_pago' => 'Los pagos por Yape no estÃ¡n disponibles.',
+            ])->withInput();
+        }
+
+        if ($modalidadPago === 'Efectivo' && !$efectivoDisponible) {
+            return back()->withErrors([
+                'modalidad_pago' => 'Los pagos en efectivo no estÃ¡n disponibles.',
+            ])->withInput();
+        }
+
+        $celular = $cliente->celular;
+
+        if ($celularPendiente) {
+            if (!TelefonoInternacional::esValido($datos['cliente_celular'] ?? null)) {
+                return back()->withErrors([
+                    'cliente_celular' => 'Ingresa un nÃºmero de celular vÃ¡lido.',
+                ])->withInput();
+            }
+
+            $celular = TelefonoInternacional::normalizar(
+                $datos['cliente_celular']
+            );
+
+            if (!$celular) {
+                return back()->withErrors([
+                    'cliente_celular' => 'No se pudo validar el nÃºmero ingresado.',
+                ])->withInput();
+            }
+        }
+
+        if (
+            $datos['tipo_entrega'] === 'delivery' &&
+            empty(trim($datos['direccion_entrega'] ?? ''))
+        ) {
+            return back()->withErrors([
+                'direccion_entrega' => 'Ingresa la direcciÃ³n donde deseas recibir tu pedido.',
+            ])->withInput();
+        }
+
+        if (
+            $modalidadPago === 'Yape' &&
+            !$request->hasFile('comprobante')
+        ) {
+            return back()->withErrors([
+                'comprobante' => 'Adjunta tu comprobante de Yape.',
+            ])->withInput();
+        }
+
+        if (
+            $modalidadPago === 'Efectivo' &&
+            $request->hasFile('comprobante')
+        ) {
+            return back()->withErrors([
+                'comprobante' => 'No necesitas adjuntar comprobante para pagar en efectivo.',
+            ])->withInput();
+        }
+
+        $medioPago = null;
+
+        if ($modalidadPago === 'Yape') {
+            $medioPago = MedioPago::where('nombre', 'Yape')
+                ->where('activo', true)
+                ->first();
+
+            if (!$medioPago) {
+                return back()->withErrors([
+                    'modalidad_pago' => 'El medio de pago Yape no estÃ¡ disponible.',
+                ])->withInput();
+            }
+        }
+
+        $archivo = null;
+
+        try {
+            if ($request->hasFile('comprobante')) {
+                $archivo = $request->file('comprobante')
+                    ->store('comprobantes-pedidos', 'local');
+
+                if (!$archivo) {
+                    throw new \RuntimeException('No se pudo guardar el comprobante.');
+                }
+            }
+
+            $pedido = DB::transaction(function () use (
+                $datos,
+                $items,
+                $subtotal,
+                $costoEntrega,
+                $totalFinal,
+                $medioPago,
+                $archivo,
+                $cliente,
+                $usuario,
+                $celular,
+                $adelantoRequerido,
+                $montoPagoYape,
+                $modalidadPago,
+            ) {
+                if (empty($cliente->celular)) {
+                    $cliente->celular = $celular;
+                    $cliente->save();
+                }
+
+                $pedido = Pedido::create([
+                    'codigo' => 'PED-' . now()->format('Ymd') . '-' . Str::upper(Str::random(6)),
+                    'cliente_id' => $cliente->id,
+                    'cliente_nombre' => $usuario->name,
+                    'cliente_celular' => $celular,
+                    'fecha_entrega' => $datos['fecha_entrega'],
+                    'hora_entrega_solicitada' => $datos['hora_entrega_solicitada'],
+                    'tipo_entrega' => $datos['tipo_entrega'],
+                    'direccion_entrega' => $datos['tipo_entrega'] === 'delivery'
+                        ? $datos['direccion_entrega']
+                        : null,
+                    'modalidad_pago' => $modalidadPago,
+                    'subtotal' => $subtotal,
+                    'costo_entrega' => $costoEntrega,
+                    'total' => $totalFinal,
+                    'adelanto_requerido' => $adelantoRequerido,
+                    'monto_pagado' => 0,
+                    'saldo_pendiente' => $totalFinal,
+                    'estado_pedido' => 'pendiente',
+                    'estado_pago' => 'pendiente',
+                    'observaciones' => $datos['observaciones'] ?? null,
+                ]);
+
+                foreach ($items as $item) {
+                    $producto = $item['producto'];
+
+                    $pedido->detalles()->create([
+                        'producto_id' => $producto->id,
+                        'producto_nombre' => $producto->nombre,
+                        'cantidad' => $item['cantidad'],
+                        'cantidad_presentacion' => $producto->cantidad_presentacion,
+                        'unidad_medida' => $item['unidad'],
+                        'precio_unitario' => $item['precio_unitario'],
+                        'subtotal' => $item['subtotal'],
+                    ]);
+                }
+
+                // Solo Yape genera un pago pendiente con comprobante.
+                // El efectivo se registra cuando el administrador recibe el dinero.
+                if ($modalidadPago === 'Yape') {
+                    $pedido->pagos()->create([
+                        'medio_pago_id' => $medioPago->id,
+                        'tipo_pago' => 'Yape',
+                        'monto' => $montoPagoYape,
+                        'estado' => 'pendiente',
+                        'comprobante_archivo' => $archivo,
+                    ]);
+                }
+
+                return $pedido;
+            });
+
+            session()->forget('carrito');
+
+            return view('publico.pedido-confirmado', compact('pedido'));
+
+        } catch (\Throwable $e) {
+            if ($archivo && Storage::disk('local')->exists($archivo)) {
+                Storage::disk('local')->delete($archivo);
+            }
+
+            report($e);
+
+            return back()->withInput()
+                ->with('error', 'No se pudo registrar el pedido. IntÃ©ntalo nuevamente.');
+        }
+    }
+}
+
+
+
+========================================
+ARCHIVO: app\Http\Controllers\PedidoAdminController.php
+========================================
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Pedido;
+use App\Models\PagoPedido;
+use App\Models\MedioPago;
+use App\Models\ConfiguracionPedido;
+use App\Models\User;
+use App\Models\Producto;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class PedidoAdminController extends Controller
+{
+    public function index()
+    {
+        $pedidos = Pedido::with('pagos')
+            ->latest()
+            ->paginate(15);
+
+        return view('pedidos.index', compact('pedidos'));
+    }
+
+    public function show(Pedido $pedido)
+    {
+        $pedido->load(['detalles', 'pagos.medioPago', 'repartidor', 'entregadoPor']);
+
+        $repartidores = collect();
+
+        if ($pedido->tipo_entrega === 'delivery') {
+            $repartidoresOcupados = Pedido::where('tipo_entrega', 'delivery')
+                ->where('estado_entrega', 'en_camino')
+                ->whereNotNull('repartidor_id')
+                ->pluck('repartidor_id')
+                ->all();
+
+            $repartidores = User::role('repartidor')
+                ->where('activo', true)
+                ->orderBy('name')
+                ->get();
+
+            // Permitir que el administrador se asigne pedidos a su propia cuenta.
+            $usuarioActual = auth()->user();
+
+            if (
+                $usuarioActual->hasRole('administrador')
+                && $usuarioActual->activo
+            ) {
+                $repartidores->push($usuarioActual);
+                $repartidores = $repartidores->sortBy('name')->values();
+            }
+
+            $repartidores->each(function ($repartidor) use ($repartidoresOcupados) {
+                $repartidor->tiene_entrega_en_curso = in_array(
+                    $repartidor->id,
+                    $repartidoresOcupados
+                );
+            });
+        }
+
+        $configuracion = ConfiguracionPedido::first();
+
+        $permitirEfectivo = $configuracion?->permitir_efectivo ?? true;
+        $permitirYape = $configuracion?->permitir_yape ?? true;
+
+        $mediosPago = MedioPago::where('activo', true)
+            ->orderBy('nombre')
+            ->get()
+            ->filter(function ($medio) use ($permitirEfectivo, $permitirYape) {
+                return ($medio->nombre === 'Efectivo' && $permitirEfectivo)
+                    || ($medio->nombre === 'Yape' && $permitirYape);
+            })
+            ->values();
+
+        $pagado = (float) $pedido->pagos()
+            ->where('estado', 'confirmado')
+            ->sum('monto');
+
+        $yapePendiente = (float) $pedido->pagos()
+            ->where('tipo_pago', 'Yape')
+            ->where('estado', 'pendiente')
+            ->whereNotNull('comprobante_archivo')
+            ->sum('monto');
+
+        $saldoDisponibleRegistro = round(
+            max(0, (float) $pedido->total - $pagado - $yapePendiente),
+            2
+        );
+
+        return view('pedidos.show', compact(
+            'pedido',
+            'mediosPago',
+            'saldoDisponibleRegistro',
+            'repartidores'
+        ));
+    }
+
+
+    public function confirmarPedido(Pedido $pedido)
+    {
+        $confirmado = DB::transaction(function () use ($pedido) {
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($pedidoBloqueado->estado_pedido !== 'pendiente') {
+                return 'revisado';
+            }
+
+            $montoPagado = round(
+                (float) $pedidoBloqueado->pagos()
+                    ->where('estado', 'confirmado')
+                    ->sum('monto'),
+                2
+            );
+
+            $adelantoRequerido = round(
+                (float) $pedidoBloqueado->adelanto_requerido,
+                2
+            );
+
+            if ($montoPagado < $adelantoRequerido) {
+                return 'adelanto_insuficiente';
+            }
+
+            $pedidoBloqueado->update([
+                'estado_pedido' => 'confirmado',
+            ]);
+
+            return 'confirmado';
+        });
+
+        if ($confirmado === 'revisado') {
+            return back()->with(
+                'error',
+                'Este pedido ya fue revisado o confirmado.'
+            );
+        }
+
+        if ($confirmado === 'adelanto_insuficiente') {
+            return back()->with(
+                'error',
+                'No se puede confirmar el pedido. El cliente todavÃ­a no ha completado el adelanto obligatorio.'
+            );
+        }
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with('success', 'Pedido confirmado correctamente.');
+    }
+
+
+    private function recalcularPago(Pedido $pedido): void
+    {
+        $montoPagado = round(
+            (float) $pedido->pagos()
+                ->where('estado', 'confirmado')
+                ->sum('monto'),
+            2
+        );
+
+        $total = round((float) $pedido->total, 2);
+        if ($montoPagado > $total) {
+            throw new \RuntimeException('Los pagos confirmados superan el total del pedido.');
+        }
+        $saldo = round(max(0, $total - $montoPagado), 2);
+
+        if ($saldo <= 0) {
+            $estado = 'pagado';
+        } elseif ($montoPagado > 0) {
+            $estado = 'parcial';
+        } else {
+            $hayRechazados = $pedido->pagos()
+                ->where('estado', 'rechazado')
+                ->exists();
+
+            $estado = $hayRechazados ? 'rechazado' : 'pendiente';
+        }
+
+        $pedido->update([
+            'monto_pagado' => $montoPagado,
+            'saldo_pendiente' => $saldo,
+            'estado_pago' => $estado,
+        ]);
+    }
+
+    public function comprobante(Pedido $pedido, PagoPedido $pago)
+    {
+        abort_unless((int) $pago->pedido_id === (int) $pedido->id, 404);
+        abort_unless($pago->comprobante_archivo, 404);
+
+        abort_unless(
+            Storage::disk('local')->exists($pago->comprobante_archivo),
+            404
+        );
+
+        return Storage::disk('local')->response(
+            $pago->comprobante_archivo
+        );
+    }
+
+    public function confirmar(Pedido $pedido, PagoPedido $pago)
+    {
+        abort_unless((int) $pago->pedido_id === (int) $pedido->id, 404);
+        abort_unless($pago->tipo_pago === 'Yape', 422);
+
+        if (!$pago->comprobante_archivo) {
+            return back()->with('error', 'Este pago no tiene comprobante adjunto.');
+        }
+
+        if (!Storage::disk('local')->exists($pago->comprobante_archivo)) {
+            return back()->with('error', 'No se encuentra el archivo del comprobante.');
+        }
+
+        $confirmado = DB::transaction(function () use ($pedido, $pago) {
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $pagoBloqueado = PagoPedido::whereKey($pago->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $pagoBloqueado->pedido_id !== (int) $pedidoBloqueado->id) {
+                abort(404);
+            }
+
+            if ($pagoBloqueado->estado !== 'pendiente') {
+                abort(422, 'Este pago ya fue revisado.');
+            }
+
+            $totalConfirmado = (float) $pedidoBloqueado->pagos()
+                ->where('estado', 'confirmado')
+                ->sum('monto');
+
+            $nuevoTotal = round(
+                $totalConfirmado + (float) $pagoBloqueado->monto,
+                2
+            );
+
+            if ($nuevoTotal > (float) $pedidoBloqueado->total) {
+                return false;
+            }
+
+            $pagoBloqueado->update([
+                'estado' => 'confirmado',
+                'pagado_en' => now(),
+            ]);
+
+            $this->recalcularPago($pedidoBloqueado);
+
+            return true;
+        });
+
+        if (!$confirmado) {
+            return back()->with(
+                'error',
+                'No se puede confirmar este pago porque supera el saldo del pedido.'
+            );
+        }
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with(
+                'success',
+                'Pago confirmado. El saldo del pedido fue actualizado.'
+            );
+    }
+    public function rechazar(
+        Request $request,
+        Pedido $pedido,
+        PagoPedido $pago
+    ) {
+        $datos = $request->validate([
+            'observacion' => ['required', 'string', 'max:1000'],
+        ]);
+
+        abort_unless((int) $pago->pedido_id === (int) $pedido->id, 404);
+        abort_unless($pago->tipo_pago === 'Yape', 422);
+
+        DB::transaction(function () use ($pedido, $pago, $datos) {
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $pagoBloqueado = PagoPedido::whereKey($pago->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $pagoBloqueado->pedido_id !== (int) $pedidoBloqueado->id) {
+                abort(404);
+            }
+
+            if ($pagoBloqueado->estado !== 'pendiente') {
+                abort(422, 'Este pago ya fue revisado.');
+            }
+
+            $pagoBloqueado->update([
+                'estado' => 'rechazado',
+                'observacion' => $datos['observacion'],
+            ]);
+
+            $this->recalcularPago($pedidoBloqueado);
+        });
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with('success', 'El pago fue rechazado y el saldo fue recalculado.');
+    }
+
+    public function registrarPago(Request $request, Pedido $pedido)
+    {
+        $datos = $request->validate([
+            'medio_pago_id' => ['required', 'integer', 'exists:medios_pago,id'],
+            'monto' => ['required', 'numeric', 'gt:0'],
+            'referencia' => ['nullable', 'string', 'max:100'],
+            'comprobante' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $configuracion = ConfiguracionPedido::first();
+
+        $permitirParciales = $configuracion?->permitir_pagos_parciales ?? true;
+        $permitirEfectivo = $configuracion?->permitir_efectivo ?? true;
+        $permitirYape = $configuracion?->permitir_yape ?? true;
+
+        $medio = MedioPago::where('activo', true)
+            ->findOrFail($datos['medio_pago_id']);
+
+        if ($medio->nombre === 'Efectivo' && !$permitirEfectivo) {
+            return back()->with('error', 'Los pagos en efectivo estan deshabilitados.');
+        }
+
+        if ($medio->nombre === 'Yape' && !$permitirYape) {
+            return back()->with('error', 'Los pagos por Yape estan deshabilitados.');
+        }
+
+        if (!in_array($medio->nombre, ['Efectivo', 'Yape'], true)) {
+            return back()->with('error', 'El medio de pago seleccionado no esta habilitado.');
+        }
+
+        if ($medio->nombre === 'Yape' && !$request->hasFile('comprobante')) {
+            return back()->withErrors([
+                'comprobante' => 'Adjunta el comprobante de Yape.',
+            ])->withInput();
+        }
+
+        $rutaComprobante = $request->file('comprobante')
+            ? $request->file('comprobante')->store('comprobantes-pedidos', 'local')
+            : null;
+
+        try {
+            $registrado = DB::transaction(function () use (
+                $pedido,
+                $datos,
+                $medio,
+                $rutaComprobante,
+                $permitirParciales
+            ) {
+                $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $pagado = (float) $pedidoBloqueado->pagos()
+                    ->where('estado', 'confirmado')
+                    ->sum('monto');
+
+                $pendienteVerificacion = (float) $pedidoBloqueado->pagos()
+                    ->where('tipo_pago', 'Yape')
+                    ->where('estado', 'pendiente')
+                    ->whereNotNull('comprobante_archivo')
+                    ->sum('monto');
+
+                $saldoDisponible = round(
+                    (float) $pedidoBloqueado->total
+                    - $pagado
+                    - $pendienteVerificacion,
+                    2
+                );
+
+                $monto = round((float) $datos['monto'], 2);
+
+                if ($saldoDisponible <= 0 || $monto > $saldoDisponible) {
+                    return false;
+                }
+
+                if (!$permitirParciales && $monto < $saldoDisponible) {
+                    return false;
+                }
+
+                $esEfectivo = $medio->nombre === 'Efectivo';
+
+                PagoPedido::create([
+                    'pedido_id' => $pedidoBloqueado->id,
+                    'medio_pago_id' => $medio->id,
+                    'tipo_pago' => $medio->nombre,
+                    'monto' => $monto,
+                    'estado' => $esEfectivo ? 'confirmado' : 'pendiente',
+                    'comprobante_archivo' => $rutaComprobante,
+                    'referencia' => $datos['referencia'] ?? null,
+                    'pagado_en' => $esEfectivo ? now() : null,
+                    'observacion' => $esEfectivo
+                        ? 'Efectivo recibido y registrado por el administrador.'
+                        : 'Pendiente de verificacion del comprobante Yape.',
+                ]);
+
+                $this->recalcularPago($pedidoBloqueado);
+
+                return true;
+            });
+        } catch (\Throwable $e) {
+            if ($rutaComprobante) {
+                Storage::disk('local')->delete($rutaComprobante);
+            }
+
+            throw $e;
+        }
+
+        if (!$registrado) {
+            if ($rutaComprobante) {
+                Storage::disk('local')->delete($rutaComprobante);
+            }
+
+            return back()->with(
+                'error',
+                $permitirParciales
+                    ? 'El importe supera el saldo disponible, considerando los pagos pendientes.'
+                    : 'La configuracion exige cancelar todo el saldo disponible en un solo pago.'
+            )->withInput();
+        }
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with(
+                'success',
+                $medio->nombre === 'Efectivo'
+                    ? 'Efectivo recibido y registrado. El saldo fue actualizado.'
+                    : 'Abono Yape registrado. Falta verificar el comprobante.'
+            );
+    }
+
+    public function asignarRepartidor(Request $request, Pedido $pedido)
+    {
+        $datos = $request->validate([
+            'repartidor_id' => ['required', 'integer', 'exists:users,id'],
+            'hora_entrega_acordada' => ['nullable', 'date_format:H:i'],
+        ]);
+
+        $resultado = DB::transaction(function () use ($datos, $pedido) {
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                $pedidoBloqueado->tipo_entrega !== 'delivery' ||
+                $pedidoBloqueado->estado_pedido !== 'confirmado'
+            ) {
+                return [
+                    'error' => 'Solo se pueden asignar repartidores a pedidos delivery confirmados.',
+                ];
+            }
+
+            $repartidor = User::where('activo', true)
+                ->whereKey($datos['repartidor_id'])
+                ->lockForUpdate()
+                ->first();
+
+            $esRepartidorValido = $repartidor
+                && (
+                    $repartidor->hasRole('repartidor')
+                    || (
+                        $repartidor->hasRole('administrador')
+                        && (int) $repartidor->id === (int) auth()->id()
+                    )
+                );
+
+            if (!$esRepartidorValido) {
+                return [
+                    'error' => 'Selecciona un repartidor activo o tu propia cuenta administradora.',
+                ];
+            }
+
+            if (!$repartidor) {
+                return [
+                    'error' => 'El usuario seleccionado no es un repartidor activo.',
+                ];
+            }
+
+            $esNuevoRepartidor =
+                (int) $pedidoBloqueado->repartidor_id !== (int) $repartidor->id;
+
+            $pedidoBloqueado->repartidor_id = $repartidor->id;
+
+            if (!empty($datos['hora_entrega_acordada'])) {
+                $pedidoBloqueado->hora_entrega_acordada =
+                    $datos['hora_entrega_acordada'];
+            }
+
+            $pedidoBloqueado->save();
+
+            return [
+                'pedido' => $pedidoBloqueado->fresh(['repartidor']),
+                'repartidor' => $esNuevoRepartidor ? $repartidor : null,
+            ];
+        });
+
+        if (isset($resultado['error'])) {
+            return back()->with('error', $resultado['error']);
+        }
+
+        if ($resultado['repartidor']) {
+            $resultado['repartidor']->notify(
+                new \App\Notifications\PedidoAsignadoNotification(
+                    $resultado['pedido']
+                )
+            );
+        }
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with('success', 'Repartidor asignado correctamente.');
+    }
+
+    public function actualizarEstadoEntrega(Request $request, Pedido $pedido)
+    {
+        $datos = $request->validate([
+            'estado_entrega' => [
+                'required',
+                'in:listo_despacho,entregado',
+            ],
+        ]);
+
+        $usuarioId = auth()->id();
+
+        $resultado = DB::transaction(function () use ($datos, $pedido, $usuarioId) {
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                !in_array($pedidoBloqueado->tipo_entrega, ['delivery', 'recojo'], true) ||
+                $pedidoBloqueado->estado_pedido !== 'confirmado'
+            ) {
+                return [
+                    'error' => 'Solo se puede actualizar un pedido de recojo o delivery que estÃ© confirmado.',
+                ];
+            }
+
+            $actual = $pedidoBloqueado->estado_entrega;
+            $nuevo = $datos['estado_entrega'];
+
+            if ($actual === $nuevo) {
+                return ['error' => null];
+            }
+
+            if ($nuevo === 'entregado' && $pedidoBloqueado->tipo_entrega !== 'recojo') {
+                return [
+                    'error' => 'Los pedidos delivery deben confirmarse desde el flujo del repartidor.',
+                ];
+            }
+
+            $transiciones = [
+                'pendiente_preparacion' => ['listo_despacho'],
+                'listo_despacho' => $pedidoBloqueado->tipo_entrega === 'recojo'
+                    ? ['entregado']
+                    : [],
+                'en_camino' => [],
+                'entregado' => [],
+            ];
+
+            if (!in_array($nuevo, $transiciones[$actual] ?? [], true)) {
+                return [
+                    'error' => 'La transiciÃ³n de estado solicitada no estÃ¡ permitida.',
+                ];
+            }
+
+            // El stock se descuenta Ãºnicamente al preparar y dejar listo el pedido.
+            if ($nuevo === 'listo_despacho') {
+                $yaDescontado = DB::table('movimientos_inventario')
+                    ->where('pedido_id', $pedidoBloqueado->id)
+                    ->where('origen', 'pedido')
+                    ->exists();
+
+                if ($yaDescontado) {
+                    return [
+                        'error' => 'Este pedido ya tiene un descuento de inventario registrado.',
+                    ];
+                }
+
+                // Agrupar productos repetidos y sumar sus cantidades.
+                $detalles = DB::table('pedido_detalles')
+                    ->select('producto_id')
+                    ->selectRaw('SUM(cantidad) as cantidad')
+                    ->where('pedido_id', $pedidoBloqueado->id)
+                    ->groupBy('producto_id')
+                    ->orderBy('producto_id')
+                    ->get();
+
+                if ($detalles->isEmpty()) {
+                    return [
+                        'error' => 'El pedido no tiene productos registrados.',
+                    ];
+                }
+
+                // Bloquear los productos para evitar descuentos simultÃ¡neos incorrectos.
+                $productos = Producto::whereIn('id', $detalles->pluck('producto_id'))
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                // Primero comprobar TODO el stock. TodavÃ­a no se descuenta nada.
+                foreach ($detalles as $detalle) {
+                    $producto = $productos->get($detalle->producto_id);
+                    $cantidad = (float) $detalle->cantidad;
+
+                    if (!$producto) {
+                        return [
+                            'error' => 'No se encontrÃ³ uno de los productos del pedido.',
+                        ];
+                    }
+
+                    if ((float) $producto->stock_actual < $cantidad) {
+                        return [
+                            'error' => 'Stock insuficiente de ' . $producto->nombre .
+                                '. Disponible: ' . $producto->stock_actual .
+                                ', necesario: ' . $cantidad . '.',
+                        ];
+                    }
+                }
+
+                // Si todo alcanza, descontar y registrar cada movimiento.
+                foreach ($detalles as $detalle) {
+                    $producto = $productos->get($detalle->producto_id);
+                    $cantidad = (float) $detalle->cantidad;
+                    $stockAnterior = (float) $producto->stock_actual;
+                    $stockNuevo = $stockAnterior - $cantidad;
+
+                    $producto->stock_actual = $stockNuevo;
+                    $producto->save();
+
+                    DB::table('movimientos_inventario')->insert([
+                        'pedido_id' => $pedidoBloqueado->id,
+                        'producto_id' => $producto->id,
+                        'usuario_id' => $usuarioId,
+                        'tipo' => 'salida',
+                        'origen' => 'pedido',
+                        'cantidad' => $cantidad,
+                        'stock_anterior' => $stockAnterior,
+                        'stock_nuevo' => $stockNuevo,
+                        'observacion' => 'Pedido ' . $pedidoBloqueado->codigo,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            $pedidoBloqueado->estado_entrega = $nuevo;
+
+            if ($nuevo === 'entregado') {
+                $pedidoBloqueado->entregado_en = now();
+                $pedidoBloqueado->entregado_por_id = $usuarioId;
+            }
+
+            $pedidoBloqueado->save();
+
+            return ['error' => null];
+        });
+
+        if ($resultado['error']) {
+            return back()->with('error', $resultado['error']);
+        }
+
+        $mensaje = $datos['estado_entrega'] === 'entregado'
+            ? 'Pedido marcado como entregado correctamente.'
+            : 'Pedido listo. El inventario se descontÃ³ correctamente.';
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with('success', $mensaje);
+    }
+}
+
+
+========================================
+ARCHIVO: app\Notifications\PedidoAsignadoNotification.php
+========================================
+<?php
+
+namespace App\Notifications;
+
+use App\Models\Pedido;
+use Illuminate\Bus\Queueable;
+use Illuminate\Notifications\Notification;
+
+class PedidoAsignadoNotification extends Notification
+{
+    use Queueable;
+
+    protected Pedido $pedido;
+
+    public function __construct(Pedido $pedido)
+    {
+        $this->pedido = $pedido;
+    }
+
+    public function via(object $notifiable): array
+    {
+        return ['database'];
+    }
+
+    public function toDatabase(object $notifiable): array
+    {
+        $horaEntrega = $this->pedido->hora_entrega_acordada
+            ?: $this->pedido->hora_entrega_solicitada;
+
+        return [
+            'titulo' => 'Nuevo pedido asignado',
+            'mensaje' => 'Se te ha asignado el pedido ' . $this->pedido->codigo . '.',
+            'pedido_id' => $this->pedido->id,
+            'codigo' => $this->pedido->codigo,
+            'cliente_nombre' => $this->pedido->cliente_nombre,
+            'cliente_celular' => $this->pedido->cliente_celular,
+            'direccion_entrega' => $this->pedido->direccion_entrega,
+            'fecha_entrega' => $this->pedido->fecha_entrega?->format('Y-m-d'),
+            'hora_entrega' => $horaEntrega,
+        ];
+    }
+
+    public function toArray(object $notifiable): array
+    {
+        return $this->toDatabase($notifiable);
+    }
+}
+
+
+========================================
+ARCHIVO: resources\views\publico\mis-pedidos.blade.php
+========================================
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis pedidos | PanaderÃ­a Marisol</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #493426; background: #f8f1e7; }
+        .contenedor { max-width: 1050px; margin: 35px auto; padding: 0 18px; }
+        .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; margin-bottom: 25px; }
+        .marca { font-size: 22px; font-weight: 800; color: #70452f; }
+        h1 { margin: 8px 0; font-size: 28px; color: #68432f; }
+        .subtitulo { color: #806e5e; }
+        .boton { display: inline-block; padding: 11px 17px; border-radius: 10px; background: #765039; color: white; text-decoration: none; font-weight: 700; }
+        .pedido { background: #fffefa; border: 1px solid #eadfce; border-radius: 16px; padding: 22px; margin-bottom: 15px; box-shadow: 0 5px 18px #51351a0b; }
+        .fila { display: flex; justify-content: space-between; gap: 15px; flex-wrap: wrap; }
+        .codigo { font-size: 18px; font-weight: 800; color: #70452f; }
+        .dato { margin: 10px 0; color: #806e5e; line-height: 1.5; }
+        .total { font-size: 20px; font-weight: 800; color: #493426; }
+        .estado { display: inline-block; padding: 6px 10px; border-radius: 20px; background: #f3e8d8; color: #765039; font-size: 13px; font-weight: 700; }
+        .estado-entrega { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 20px; font-size: 13px; font-weight: 800; }
+        .estado-entrega.completado { background: #e5f4e9; color: #287344; }
+        .estado-entrega.pendiente { background: #fff3dc; color: #986b20; }
+        .estado-entrega .simbolo { font-size: 16px; }
+        .seguimiento-resumen {
+            margin-top: 17px;
+            padding: 13px 15px;
+            background: #fbf7f0;
+            border: 1px solid #eee2d1;
+            border-radius: 12px;
+        }
+        .seguimiento-resumen strong {
+            display: block;
+            color: #68432f;
+            margin-bottom: 5px;
+        }
+        .seguimiento-resumen p {
+            margin: 0;
+            color: #806e5e;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .vacio { background: #fffefa; border: 1px solid #eadfce; border-radius: 16px; padding: 35px; text-align: center; }
+        .paginacion { margin: 22px 0; }
+        @media (max-width: 600px) { .contenedor { margin: 22px auto; } .pedido { padding: 17px; } h1 { font-size: 24px; } }
+    </style>
+</head>
+<body>
+<main class="contenedor">
+    <header class="cabecera">
+        <div>
+            <div class="marca">PanaderÃ­a Marisol</div>
+            <h1>Mis pedidos</h1>
+            <div class="subtitulo">Consulta tus compras y el estado de cada pedido.</div>
+        </div>
+        <a class="boton" href="{{ route('catalogo') }}">Volver al catÃ¡logo</a>
+    </header>
+
+    @forelse($pedidos as $pedido)
+        <article class="pedido">
+            <div class="fila">
+                <div class="codigo">{{ $pedido->codigo }}</div>
+                @php
+    $estadoEntregaCliente = $pedido->estado_entrega ?? 'pendiente_preparacion';
+
+    if ($pedido->estado_pedido === 'pendiente') {
+        $textoEntregaCliente = 'Esperando confirmaciÃ³n';
+        $claseEntregaCliente = 'pendiente';
+        $simboloEntregaCliente = 'â—·';
+    } elseif ($estadoEntregaCliente === 'entregado') {
+        $textoEntregaCliente = 'Entregado';
+        $claseEntregaCliente = 'completado';
+        $simboloEntregaCliente = 'âœ“';
+    } elseif ($estadoEntregaCliente === 'en_camino') {
+        $textoEntregaCliente = 'En camino';
+        $claseEntregaCliente = 'pendiente';
+        $simboloEntregaCliente = 'â—·';
+    } elseif ($estadoEntregaCliente === 'listo_despacho') {
+        $textoEntregaCliente = $pedido->tipo_entrega === 'delivery' ? 'Pedido preparado' : 'Listo para recoger';
+        $claseEntregaCliente = 'completado';
+        $simboloEntregaCliente = 'âœ“';
+    } else {
+        $textoEntregaCliente = 'Preparando pedido';
+        $claseEntregaCliente = 'pendiente';
+        $simboloEntregaCliente = 'â—·';
+    }
+@endphp
+<span class="estado-entrega {{ $claseEntregaCliente }}">
+    <span class="simbolo">{{ $simboloEntregaCliente }}</span>
+    {{ $textoEntregaCliente }}
+</span>
+<div class="seguimiento-resumen">
+    <strong>Seguimiento de tu pedido</strong>
+    <p>
+        @if($pedido->estado_pedido === 'pendiente')
+            Hemos recibido tu pedido. Estamos esperando su confirmaciÃ³n.
+        @elseif($estadoEntregaCliente === 'entregado')
+            Tu pedido ha sido entregado. Â¡Gracias por tu compra!
+        @elseif($estadoEntregaCliente === 'en_camino')
+            Tu pedido estÃ¡ en camino hacia la direcciÃ³n indicada.
+        @elseif($estadoEntregaCliente === 'listo_despacho')
+            {{ $pedido->tipo_entrega === 'delivery' ? 'Tu pedido estÃ¡ preparado para salir a reparto.' : 'Tu pedido estÃ¡ listo para recoger en tienda.' }}
+        @else
+            Tu pedido estÃ¡ en proceso de preparaciÃ³n.
+        @endif
+    </p>
+</div>
+    {{ $pedido->estado_entrega === 'entregado' ? 'Entregado' : 'Pendiente' }}
+</span>
+            </div>
+
+            <p class="dato">
+                Registrado: {{ $pedido->created_at?->format('d/m/Y H:i') ?? 'â€”' }}<br>
+                Fecha de entrega: {{ $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por coordinar' }}<br>
+                Entrega: {{ $pedido->tipo_entrega === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}<br>
+                Estado del pago: {{ ucfirst($pedido->estado_pago ?? 'pendiente') }}
+            </p>
+
+            <div class="fila">
+                <div class="total">S/ {{ number_format($pedido->total, 2) }}</div>
+                <a class="boton" href="{{ route('mis-pedidos.show', $pedido) }}">Ver detalle</a>
+                <a class="boton" href="{{ route('mis-pedidos.comprobante', $pedido) }}">Descargar PDF</a>
+            </div>
+        </article>
+    @empty
+        <div class="vacio">
+            <h2>AÃºn no tienes pedidos</h2>
+            <p class="subtitulo">Cuando realices una compra, aparecerÃ¡ aquÃ­.</p>
+            <a class="boton" href="{{ route('catalogo') }}">Explorar productos</a>
+        </div>
+    @endforelse
+
+    <div class="paginacion">
+        {{ $pedidos->links() }}
+    </div>
+</main>
+</body>
+</html>
+
+
+========================================
+ARCHIVO: resources\views\publico\mi-pedido.blade.php
+========================================
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Detalle del pedido | PanaderÃ­a Marisol</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #493426; background: #f8f1e7; }
+        .contenedor { max-width: 850px; margin: 35px auto; padding: 0 18px; }
+        .panel { background: #fffefa; border: 1px solid #eadfce; border-radius: 17px; padding: 25px; margin-bottom: 18px; }
+        .marca { font-size: 22px; font-weight: 800; color: #70452f; margin-bottom: 20px; }
+        h1, h2 { color: #68432f; }
+        .dato { color: #806e5e; line-height: 1.7; }
+        .estado { display: inline-block; padding: 7px 12px; border-radius: 20px; background: #f3e8d8; color: #765039; font-weight: 700; }
+        .estado-entrega { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 22px; font-size: 14px; font-weight: 800; margin: 5px 0 12px; }
+        .estado-entrega.completado { background: #e5f4e9; color: #287344; }
+        .estado-entrega.pendiente { background: #fff3dc; color: #986b20; }
+        .estado-entrega .simbolo { font-size: 18px; }
+        .seguimiento {
+            margin-top: 20px;
+            padding: 20px;
+            background: #fbf8f3;
+            border: 1px solid #eee2d1;
+            border-radius: 14px;
+        }
+        .seguimiento h2 {
+            margin: 0 0 7px;
+            font-size: 20px;
+        }
+        .seguimiento-intro {
+            margin: 0 0 20px;
+            color: #806e5e;
+            line-height: 1.5;
+        }
+        .etapa {
+            display: flex;
+            align-items: flex-start;
+            gap: 13px;
+            position: relative;
+            min-height: 65px;
+        }
+        .etapa:not(:last-child)::before {
+            content: "";
+            position: absolute;
+            left: 15px;
+            top: 32px;
+            width: 2px;
+            height: 34px;
+            background: #ded8ce;
+        }
+        .etapa.completada:not(:last-child)::before {
+            background: #65a77a;
+        }
+        .etapa-icono {
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 32px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #e9e5df;
+            color: #8b8175;
+            font-weight: 800;
+            font-size: 15px;
+        }
+        .etapa.completada .etapa-icono {
+            background: #e1f1e5;
+            color: #287344;
+        }
+        .etapa.actual .etapa-icono {
+            background: #f3e2bd;
+            color: #8b6120;
+            border: 2px solid #c49a61;
+        }
+        .etapa-texto {
+            padding: 5px 0 18px;
+        }
+        .etapa-texto strong {
+            display: block;
+            color: #8b8175;
+            font-size: 14px;
+        }
+        .etapa.completada .etapa-texto strong {
+            color: #287344;
+        }
+        .etapa.actual .etapa-texto strong {
+            color: #8b6120;
+        }
+        .etapa-texto small {
+            display: block;
+            margin-top: 3px;
+            color: #938779;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .etapa.actual .etapa-texto small {
+            color: #806e5e;
+        }
+        @media (max-width: 600px) {
+            .seguimiento { padding: 16px; }
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 8px; border-bottom: 1px solid #eadfce; text-align: left; }
+        th { color: #765039; }
+        .derecha { text-align: right; }
+        .total { font-size: 22px; font-weight: 800; color: #68432f; }
+        .boton { display: inline-block; padding: 12px 17px; border-radius: 10px; background: #765039; color: white; text-decoration: none; font-weight: 700; }
+        @media (max-width: 600px) { .contenedor { margin: 20px auto; } .panel { padding: 17px; } th, td { padding: 9px 5px; font-size: 13px; } }
+    </style>
+</head>
+<body>
+<main class="contenedor">
+    <section class="panel">
+        <div class="marca">PanaderÃ­a Marisol</div>
+        <h1>Pedido {{ $pedido->codigo }}</h1>
+        @php
+    $estadoEntregaCliente = $pedido->estado_entrega ?? 'pendiente_preparacion';
+$esDeliveryCliente = $pedido->tipo_entrega === 'delivery';
+
+if ($esDeliveryCliente) {
+    $etapasCliente = [
+        'Pedido recibido',
+        'Preparando pedido',
+        'Pedido preparado',
+        'En camino',
+        'Entregado',
+    ];
+
+    if ($pedido->estado_pedido === 'pendiente') {
+        $pasoActualCliente = 0;
+    } elseif ($estadoEntregaCliente === 'entregado') {
+        $pasoActualCliente = 4;
+    } elseif ($estadoEntregaCliente === 'en_camino') {
+        $pasoActualCliente = 3;
+    } elseif ($estadoEntregaCliente === 'listo_despacho') {
+        $pasoActualCliente = 2;
+    } else {
+        $pasoActualCliente = 1;
+    }
+} else {
+    $etapasCliente = [
+        'Pedido recibido',
+        'Preparando pedido',
+        'Listo para recoger',
+        'Entregado',
+    ];
+
+    if ($pedido->estado_pedido === 'pendiente') {
+        $pasoActualCliente = 0;
+    } elseif ($estadoEntregaCliente === 'entregado') {
+        $pasoActualCliente = 3;
+    } elseif ($estadoEntregaCliente === 'listo_despacho') {
+        $pasoActualCliente = 2;
+    } else {
+        $pasoActualCliente = 1;
+    }
+}
+@endphp
+
+<section class="seguimiento">
+    <h2>Seguimiento de tu pedido</h2>
+    <p class="seguimiento-intro">
+        @if($pedido->estado_pedido === 'pendiente')
+            Hemos recibido tu pedido y estamos esperando su confirmaciÃ³n.
+        @elseif($estadoEntregaCliente === 'entregado')
+            Â¡Tu pedido fue entregado correctamente!
+        @elseif($estadoEntregaCliente === 'en_camino')
+            Tu pedido estÃ¡ en camino. Pronto llegarÃ¡ a su destino.
+        @elseif($estadoEntregaCliente === 'listo_despacho')
+            {{ $esDeliveryCliente ? 'Tu pedido estÃ¡ preparado y listo para salir a reparto.' : 'Tu pedido estÃ¡ listo para recoger en nuestra tienda.' }}
+        @else
+            Estamos avanzando con tu pedido. AquÃ­ puedes consultar su progreso.
+        @endif
+    </p>
+
+    <div class="etapas">
+        @foreach($etapasCliente as $indiceEtapa => $nombreEtapa)
+            @php
+                $claseEtapa = $indiceEtapa < $pasoActualCliente
+                    ? 'completada'
+                    : ($indiceEtapa === $pasoActualCliente ? 'actual' : 'pendiente');
+            @endphp
+
+            <div class="etapa {{ $claseEtapa }}">
+                <div class="etapa-icono">
+                    @if($indiceEtapa < $pasoActualCliente)
+                        âœ“
+                    @elseif($indiceEtapa === $pasoActualCliente)
+                        â—
+                    @else
+                        {{ $indiceEtapa + 1 }}
+                    @endif
+                </div>
+                <div class="etapa-texto">
+                    <strong>{{ $nombreEtapa }}</strong>
+                    <small>
+                        @if($indiceEtapa < $pasoActualCliente)
+                            Etapa completada
+                        @elseif($indiceEtapa === $pasoActualCliente)
+                            @if($pedido->estado_pedido === 'pendiente')
+                                Pendiente de confirmaciÃ³n
+                            @else
+                                Estado actual de tu pedido
+                            @endif
+                        @else
+                            Pendiente
+                        @endif
+                    </small>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</section>
+
+        <p class="dato">
+            Fecha de registro: {{ $pedido->created_at?->format('d/m/Y H:i') ?? 'â€”' }}<br>
+            Fecha de entrega: {{ $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por coordinar' }}<br>
+            Tipo de entrega: {{ $pedido->tipo_entrega === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}<br>
+            Medio de pago: {{ $pedido->modalidad_pago }}<br>
+            Estado del pago: {{ ucfirst($pedido->estado_pago ?? 'pendiente') }}
+        </p>
+
+        @if($pedido->tipo_entrega === 'delivery' && $pedido->direccion_entrega)
+            <h2>DirecciÃ³n de entrega</h2>
+            <p class="dato">{{ $pedido->direccion_entrega }}</p>
+        @endif
+    </section>
+
+    <section class="panel">
+        <h2>Productos de tu pedido</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th class="derecha">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($pedido->detalles as $detalle)
+                    <tr>
+                        <td>{{ $detalle->producto_nombre }}</td>
+                        <td>{{ $detalle->cantidad }} {{ $detalle->unidad_medida }}</td>
+                        <td class="derecha">S/ {{ number_format($detalle->subtotal, 2) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <p class="dato">Observaciones: {{ $pedido->observaciones ?: 'Sin observaciones' }}</p>
+        <p class="total derecha">Total: S/ {{ number_format($pedido->total, 2) }}</p>
+    </section>
+
+    <a class="boton" href="{{ route('mis-pedidos.comprobante', $pedido) }}">
+        Descargar comprobante PDF
+    </a>
+    <a class="boton" href="{{ route('mis-pedidos.index') }}">Volver a mis pedidos</a>
+</main>
+</body>
+</html>
+
+
+========================================
+ARCHIVO: routes\web.php
+========================================
+
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\ProveedorController;
+use App\Http\Controllers\UnidadMedidaController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\CategoriaController;   
+use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\InsumoController;
+use App\Http\Controllers\UsuarioController;
+use App\Http\Controllers\RolController;
+use App\Http\Controllers\RecetaController;
+use App\Http\Controllers\ProduccionController;
+use App\Http\Controllers\CompraController;
+use App\Http\Controllers\PresentacionInsumoController;
+use App\Http\Controllers\InventarioController;
+use App\Http\Controllers\InventarioInicialController;
+use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\CarritoController;
+use App\Http\Controllers\PedidoController;
+use App\Http\Controllers\PedidoAdminController;
+use App\Http\Controllers\RepartidorController;
+/*
+|--------------------------------------------------------------------------
+| Rutas de autenticaciÃ³n
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('guest')->group(function () {
+
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])
+        ->name('login');
+
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->name('login.store');
+
+    Route::get('/registro', [RegisteredUserController::class, 'create'])
+        ->name('register');
+
+    Route::post('/registro', [RegisteredUserController::class, 'store'])
+        ->name('register.store');
+
+    Route::get('/forgot-password', [
+        \App\Http\Controllers\Auth\PasswordResetLinkController::class,
+        'create'
+    ])->name('password.request');
+
+    Route::post('/forgot-password', [
+        \App\Http\Controllers\Auth\PasswordResetLinkController::class,
+        'store'
+    ])->name('password.email');
+
+    Route::get('/reset-password/{token}', [
+        \App\Http\Controllers\Auth\NewPasswordController::class,
+        'create'
+    ])->name('password.reset');
+
+    Route::post('/reset-password', [
+        \App\Http\Controllers\Auth\NewPasswordController::class,
+        'store'
+    ])->name('password.store');
+});
+
+/*
+|--------------------------------------------------------------------------
+| CatÃ¡logo pÃºblico
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', function () {
+    return redirect()->route('catalogo');
+});
+
+Route::get('/catalogo', function () {
+    $productos = \App\Models\Producto::query()
+        ->with(['categoria', 'unidadMedida'])
+        ->where('activo', true)
+        ->whereHas('categoria', function ($query) {
+            $query->where('activo', true);
+        })
+        ->orderBy('nombre')
+        ->get();
+
+    return view('publico.catalogo', compact('productos'));
+})->name('catalogo');
+
+// Carrito de compras pÃºblico
+
+// FinalizaciÃ³n de pedidos: solo clientes registrados
+Route::middleware(['auth', 'role:cliente'])->group(function () {
+    Route::get('/checkout', [PedidoController::class, 'checkout'])
+        ->name('checkout');
+
+    Route::post('/checkout', [PedidoController::class, 'store'])
+        ->name('checkout.store');
+
+    Route::get('/mis-pedidos', [PedidoController::class, 'misPedidos'])
+        ->name('mis-pedidos.index');
+
+    Route::get('/mis-pedidos/{pedido}', [PedidoController::class, 'detalleCliente'])
+        ->name('mis-pedidos.show');
+    Route::get('/mis-pedidos/{pedido}/comprobante', [PedidoController::class, 'descargarComprobante'])
+        ->name('mis-pedidos.comprobante');
+});
+Route::get('/carrito', [CarritoController::class, 'index'])
+    ->name('carrito.index');
+
+Route::post('/carrito/agregar/{producto}', [
+    CarritoController::class,
+    'agregar'
+])->name('carrito.agregar');
+
+Route::patch('/carrito/actualizar/{producto}', [
+    CarritoController::class,
+    'actualizar'
+])->name('carrito.actualizar');
+
+Route::delete('/carrito/eliminar/{producto}', [
+    CarritoController::class,
+    'eliminar'
+])->name('carrito.eliminar');
+
+/*
+|--------------------------------------------------------------------------
+| Cerrar sesiÃ³n
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
+/*
+|--------------------------------------------------------------------------
+| Panel administrativo
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:dashboard.ver'
+])->group(function () {
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard');
+
+    // ======================================================
+    // RECETAS
+    // ======================================================
+
+    // Registrar y modificar recetas.
+    Route::middleware('permission:produccion.registrar')->group(function () {
+        Route::get('/recetas/create', [RecetaController::class, 'create'])
+            ->name('recetas.create');
+
+        Route::post('/recetas', [RecetaController::class, 'store'])
+            ->name('recetas.store');
+
+        Route::get('/recetas/{receta}/edit', [RecetaController::class, 'edit'])
+            ->name('recetas.edit');
+
+        Route::match(['put', 'patch'], '/recetas/{receta}', [RecetaController::class, 'update'])
+            ->name('recetas.update');
+
+        Route::patch('/recetas/{receta}/estado', [RecetaController::class, 'cambiarEstado'])
+            ->name('recetas.estado');
+
+        Route::delete('/recetas/{receta}', [RecetaController::class, 'destroy'])
+            ->name('recetas.destroy');
+    });
+
+
+    // ======================================================
+    // COMPRAS Y PRESENTACIONES
+    // ======================================================
+
+    // Crear compras y presentaciones.
+    // IMPORTANTE: estas rutas deben declararse antes de
+    // /compras/{compra} para evitar conflictos.
+
+    Route::middleware('permission:compras.crear')->group(function () {
+        Route::get('/compras/crear', [CompraController::class, 'create'])
+            ->name('compras.create');
+
+        Route::post('/compras', [CompraController::class, 'store'])
+            ->name('compras.store');
+
+        Route::get('/insumos/{insumo}/presentaciones/crear', [
+            PresentacionInsumoController::class,
+            'create'
+        ])->name('presentaciones.create');
+
+        Route::post('/insumos/{insumo}/presentaciones', [
+            PresentacionInsumoController::class,
+            'store'
+        ])->name('presentaciones.store');
+    });
+
+    // Consultar compras y presentaciones.
+    Route::middleware('permission:compras.ver')->group(function () {
+        Route::get('/compras', [CompraController::class, 'index'])
+            ->name('compras.index');
+
+        Route::get('/insumos/{insumo}/presentaciones', [
+            PresentacionInsumoController::class,
+            'index'
+        ])->name('presentaciones.index');
+
+        Route::get('/presentaciones-insumos', [
+            PresentacionInsumoController::class,
+            'indexGeneral'
+        ])->name('presentaciones.general');
+
+        Route::get('/compras/{compra}', [CompraController::class, 'show'])
+            ->name('compras.show');
+           
+    });
+
+    // Editar compras y presentaciones.
+    Route::middleware('permission:compras.editar')->group(function () {
+        Route::get('/compras/{compra}/editar', [CompraController::class, 'edit'])
+            ->name('compras.edit');
+
+        Route::put('/compras/{compra}', [CompraController::class, 'update'])
+            ->name('compras.update');
+
+        Route::get('/insumos/{insumo}/presentaciones/{presentacion}/editar', [
+            PresentacionInsumoController::class,
+            'edit'
+        ])->name('presentaciones.edit');
+
+        Route::put('/insumos/{insumo}/presentaciones/{presentacion}', [
+            PresentacionInsumoController::class,
+            'update'
+        ])->name('presentaciones.update');
+
+        Route::patch('/insumos/{insumo}/presentaciones/{presentacion}/estado', [
+            PresentacionInsumoController::class,
+            'estado'
+        ])->name('presentaciones.estado');
+    });
+
+    // Eliminar compras pendientes sin pagos ni movimientos.
+    Route::middleware('permission:compras.eliminar')->group(function () {
+        Route::delete('/compras/{compra}', [
+            CompraController::class,
+            'destroy'
+        ])->name('compras.destroy');
+
+        // Eliminar presentaciones que no tengan compras asociadas.
+        Route::delete('/insumos/{insumo}/presentaciones/{presentacion}', [
+            PresentacionInsumoController::class,
+            'destroy'
+        ])->name('presentaciones.destroy');
+    });
+
+    // Confirmar compras.
+    Route::middleware('permission:compras.confirmar')->group(function () {
+        Route::patch('/compras/{compra}/confirmar', [
+            CompraController::class,
+            'confirmar'
+        ])->name('compras.confirmar');
+    });
+
+    // Anular compras.
+    Route::middleware('permission:compras.anular')->group(function () {
+        Route::patch('/compras/{compra}/anular', [
+            CompraController::class,
+            'anular'
+        ])->name('compras.anular');
+    });
+
+    
+
+    // Consultar recetas.
+    Route::middleware('permission:produccion.ver')->group(function () {
+        Route::get('/recetas', [RecetaController::class, 'index'])
+            ->name('recetas.index');
+
+        Route::get('/recetas/{receta}', [RecetaController::class, 'show'])
+            ->name('recetas.show');
+    });
+
+
+    // ======================================================
+    // PRODUCCIÃ“N
+    // ======================================================
+
+    // Registrar producciones.
+    Route::middleware('permission:produccion.registrar')->group(function () {
+        Route::get('/producciones/create', [ProduccionController::class, 'create'])
+            ->name('producciones.create');
+        Route::get('/producciones/{produccion}/edit', [ProduccionController::class, 'edit'])
+            ->name('producciones.edit');
+
+        Route::match(['put', 'patch'], '/producciones/{produccion}', [ProduccionController::class, 'update'])
+            ->name('producciones.update');
+
+        Route::post('/producciones', [ProduccionController::class, 'store'])
+            ->name('producciones.store');
+    });
+
+    // Finalizar producciones.
+    Route::middleware('permission:produccion.finalizar')->group(function () {
+        Route::get('/producciones/{produccion}/cerrar', [ProduccionController::class, 'cerrar'])
+            ->name('producciones.cerrar');
+
+        Route::patch('/producciones/{produccion}/finalizar', [ProduccionController::class, 'finalizar'])
+            ->name('producciones.finalizar');
+    });
+
+    // Consultar producciones.
+    Route::middleware('permission:produccion.ver')->group(function () {
+        Route::get('/producciones', [ProduccionController::class, 'index'])
+            ->name('producciones.index');
+
+        Route::get('/producciones/{produccion}', [ProduccionController::class, 'show'])
+            ->name('producciones.show');
+    });        
+});
+
+/*
+|--------------------------------------------------------------------------
+| Perfil y seguridad de la cuenta
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+
+    Route::get('/perfil/contrasena', [PerfilController::class, 'mostrarContrasena'])
+        ->name('perfil.contrasena');
+
+    Route::put('/perfil/contrasena', [PerfilController::class, 'actualizarContrasena'])
+        ->name('perfil.contrasena.actualizar');
+});
+
+/*
+|--------------------------------------------------------------------------
+| AdministraciÃ³n de unidades de medida y proveedores
+|--------------------------------------------------------------------------
+*/
+
+/*
+|--------------------------------------------------------------------------
+| MÃ³dulos protegidos por permisos
+|--------------------------------------------------------------------------
+*/
+
+// INVENTARIO
+Route::middleware(['auth', 'permission:inventario.ver'])->group(function () {
+    Route::get('/inventario', [InventarioController::class, 'index'])
+        ->name('inventario.index');
+});
+
+Route::middleware(['auth', 'permission:inventario.movimientos'])->group(function () {
+    Route::get('/inventario/movimientos', [InventarioController::class, 'movimientos'])
+        ->name('inventario.movimientos');
+});
+
+// PRODUCTOS
+Route::middleware(['auth', 'permission:productos.crear'])->group(function () {
+    Route::get('/productos/create', [ProductoController::class, 'create'])->name('productos.create');
+    Route::post('/productos', [ProductoController::class, 'store'])->name('productos.store');
+});
+
+Route::middleware(['auth', 'permission:productos.ver'])->group(function () {
+    Route::get('/productos', [ProductoController::class, 'index'])->name('productos.index');
+    Route::get('/productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');
+});
+
+Route::middleware(['auth', 'permission:productos.editar'])->group(function () {
+    Route::get('/productos/{producto}/edit', [ProductoController::class, 'edit'])->name('productos.edit');
+    Route::match(['put', 'patch'], '/productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
+});
+
+Route::middleware(['auth', 'permission:productos.activar'])->group(function () {
+    Route::patch('/productos/{producto}/activar', [ProductoController::class, 'activar'])->name('productos.activar');
+});
+
+Route::middleware(['auth', 'permission:productos.desactivar'])->group(function () {
+    Route::patch('/productos/{producto}/desactivar', [ProductoController::class, 'desactivar'])->name('productos.desactivar');
+});
+
+// INSUMOS
+Route::middleware(['auth', 'permission:insumos.crear'])->group(function () {
+    Route::get('/insumos/create', [InsumoController::class, 'create'])->name('insumos.create');
+    Route::post('/insumos', [InsumoController::class, 'store'])->name('insumos.store');
+});
+
+Route::middleware(['auth', 'permission:insumos.ver'])->group(function () {
+    Route::get('/insumos', [InsumoController::class, 'index'])->name('insumos.index');
+    Route::get('/insumos/{insumo}', [InsumoController::class, 'show'])->name('insumos.show');
+});
+
+Route::middleware(['auth', 'permission:insumos.editar'])->group(function () {
+    Route::get('/insumos/{insumo}/edit', [InsumoController::class, 'edit'])->name('insumos.edit');
+    Route::match(['put', 'patch'], '/insumos/{insumo}', [InsumoController::class, 'update'])->name('insumos.update');
+});
+
+Route::middleware(['auth', 'permission:insumos.activar'])->group(function () {
+    Route::patch('/insumos/{insumo}/activar', [InsumoController::class, 'activar'])->name('insumos.activar');
+});
+
+Route::middleware(['auth', 'permission:insumos.desactivar'])->group(function () {
+    Route::patch('/insumos/{insumo}/desactivar', [InsumoController::class, 'desactivar'])->name('insumos.desactivar');
+});
+
+// PROVEEDORES
+Route::middleware(['auth', 'permission:proveedores.crear'])->group(function () {
+    Route::get('/proveedores/create', [ProveedorController::class, 'create'])->name('proveedores.create');
+    Route::post('/proveedores', [ProveedorController::class, 'store'])->name('proveedores.store');
+});
+
+Route::middleware(['auth', 'permission:proveedores.ver'])->group(function () {
+    Route::get('/proveedores', [ProveedorController::class, 'index'])->name('proveedores.index');
+    Route::get('/proveedores/{proveedore}', [ProveedorController::class, 'show'])->name('proveedores.show');
+});
+
+Route::middleware(['auth', 'permission:proveedores.editar'])->group(function () {
+    Route::get('/proveedores/{proveedore}/edit', [ProveedorController::class, 'edit'])->name('proveedores.edit');
+    Route::match(['put', 'patch'], '/proveedores/{proveedore}', [ProveedorController::class, 'update'])->name('proveedores.update');
+});
+
+Route::middleware(['auth', 'permission:proveedores.eliminar'])->group(function () {
+    Route::delete('/proveedores/{proveedore}', [ProveedorController::class, 'destroy'])->name('proveedores.destroy');
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| Operaciones exclusivas del administrador
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'role:administrador'])->group(function () {
+
+    // Eliminar producciones Ãºnicamente cuando sea seguro.
+    Route::delete('/producciones/{produccion}', [ProduccionController::class, 'destroy'])
+        ->name('producciones.destroy');
+
+    Route::resource('unidades-medida', UnidadMedidaController::class);
+
+    Route::resource('categorias', CategoriaController::class);
+
+    Route::patch(
+        '/categorias/{categoria}/estado',
+        [CategoriaController::class, 'cambiarEstado']
+    )->name('categorias.estado');
+
+    Route::delete('/productos/{producto}', [ProductoController::class, 'destroy'])
+        ->name('productos.destroy');
+
+    Route::delete('/insumos/{insumo}', [InsumoController::class, 'destroy'])
+        ->name('insumos.destroy');
+
+    Route::patch(
+        '/proveedores/{proveedore}/activar',
+        [ProveedorController::class, 'activar']
+    )->name('proveedores.activar');
+
+    // Administracion de clientes: cuentas vinculadas a la tabla clientes.
+    Route::get('/clientes', [\App\Http\Controllers\ClienteController::class, 'index'])
+        ->name('clientes.index');
+
+    Route::get('/clientes/create', [\App\Http\Controllers\ClienteController::class, 'create'])
+        ->name('clientes.create');
+
+    Route::post('/clientes', [\App\Http\Controllers\ClienteController::class, 'store'])
+        ->name('clientes.store');
+
+    Route::get('/clientes/{cliente}', [\App\Http\Controllers\ClienteController::class, 'show'])
+        ->name('clientes.show');
+
+    Route::get('/clientes/{cliente}/edit', [\App\Http\Controllers\ClienteController::class, 'edit'])
+        ->name('clientes.edit');
+
+    Route::put('/clientes/{cliente}', [\App\Http\Controllers\ClienteController::class, 'update'])
+        ->name('clientes.update');
+
+    Route::patch('/clientes/{cliente}/desactivar', [\App\Http\Controllers\ClienteController::class, 'desactivar'])
+        ->name('clientes.desactivar');
+
+    Route::patch('/clientes/{cliente}/activar', [\App\Http\Controllers\ClienteController::class, 'activar'])
+        ->name('clientes.activar');
+    Route::resource('usuarios', UsuarioController::class)->except(['destroy']);
+
+    Route::patch('/usuarios/{usuario}/desactivar', [UsuarioController::class, 'desactivar'])
+        ->name('usuarios.desactivar');
+
+    Route::patch('/usuarios/{usuario}/activar', [UsuarioController::class, 'activar'])
+        ->name('usuarios.activar');
+
+    Route::resource('roles', RolController::class)->except(['show']);
+
+    // ConfiguraciÃ³n administrativa de Yape.
+    Route::get('/configuracion-yape', [
+        \App\Http\Controllers\Admin\ConfiguracionYapeController::class,
+        'index'
+    ])->name('admin.configuracion-yape.index');
+
+    Route::put('/configuracion-yape', [
+        \App\Http\Controllers\Admin\ConfiguracionYapeController::class,
+        'update'
+    ])->name('admin.configuracion-yape.update');
+    // AdministraciÃ³n de pedidos pÃºblicos.
+    Route::get('/configuracion-pedidos', [
+        \App\Http\Controllers\Admin\ConfiguracionPedidosController::class,
+        'index'
+    ])->name('admin.configuracion-pedidos.index');
+
+    Route::put('/configuracion-pedidos', [
+        \App\Http\Controllers\Admin\ConfiguracionPedidosController::class,
+        'update'
+    ])->name('admin.configuracion-pedidos.update');
+    Route::get('/pedidos', [PedidoAdminController::class, 'index'])
+        ->name('admin.pedidos.index');
+
+    Route::get('/pedidos/{pedido}', [PedidoAdminController::class, 'show'])
+        ->name('admin.pedidos.show');
+    Route::patch('/pedidos/{pedido}/repartidor', [PedidoAdminController::class, 'asignarRepartidor'])
+        ->name('admin.pedidos.repartidor.asignar');
+    Route::patch('/pedidos/{pedido}/estado-entrega', [PedidoAdminController::class, 'actualizarEstadoEntrega'])
+        ->name('admin.pedidos.estado-entrega');
+    Route::post('/pedidos/{pedido}/pagos', [PedidoAdminController::class, 'registrarPago'])
+        ->name('admin.pedidos.pagos.store');
+
+    Route::get('/pedidos/{pedido}/pagos/{pago}/comprobante', [PedidoAdminController::class, 'comprobante'])
+        ->name('admin.pedidos.comprobante');
+
+    Route::patch('/pedidos/{pedido}/confirmar', [PedidoAdminController::class, 'confirmarPedido'])
+        ->name('admin.pedidos.confirmar');
+
+    Route::patch('/pedidos/{pedido}/pagos/{pago}/confirmar', [PedidoAdminController::class, 'confirmar'])
+        ->name('admin.pedidos.pago.confirmar');
+
+    Route::patch('/pedidos/{pedido}/pagos/{pago}/rechazar', [PedidoAdminController::class, 'rechazar'])
+        ->name('admin.pedidos.pago.rechazar');
+
+
+    
+});
+// CatÃ¡logo general de medios de pago.
+Route::middleware(['auth', 'permission:medios_pago.ver'])
+    ->group(function () {
+        Route::get('/medios-pago', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'index'
+        ])->name('medios-pago.index');
+
+        Route::get('/medios-pago/{medioPago}', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'show'
+        ])->name('medios-pago.show');
+    });
+
+Route::middleware(['auth', 'permission:medios_pago.administrar'])
+    ->group(function () {
+        Route::post('/medios-pago', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'store'
+        ])->name('medios-pago.store');
+
+        Route::get('/medios-pago/{medioPago}/edit', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'edit'
+        ])->name('medios-pago.edit');
+
+        Route::put('/medios-pago/{medioPago}', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'update'
+        ])->name('medios-pago.update');
+
+        Route::delete('/medios-pago/{medioPago}', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'destroy'
+        ])->name('medios-pago.destroy');
+
+        Route::patch('/medios-pago/{medioPago}/estado', [
+            \App\Http\Controllers\MedioPagoController::class,
+            'cambiarEstado'
+        ])->name('medios-pago.estado');
+    });
+
+// Rutas para el registro interno de pagos a proveedores.
+Route::middleware(['auth', 'permission:compras.ver'])
+    ->prefix('compras/{compra}/pagos')
+    ->name('compras.pagos.')
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\PagoCompraController::class, 'index'])
+            ->name('index');
+    });
+
+Route::middleware(['auth', 'permission:compras.editar'])
+    ->prefix('compras/{compra}/pagos')
+    ->name('compras.pagos.')
+    ->group(function () {
+        Route::post('/', [\App\Http\Controllers\PagoCompraController::class, 'store'])
+            ->name('store');
+    });
+
+// MÃ³dulos de ventas y caja
+Route::middleware(['auth'])->group(function () {
+    Route::middleware('permission:ventas.ver')->group(function () {
+        Route::get('/ventas', [\App\Http\Controllers\VentaController::class, 'index'])->name('ventas.index');
+        Route::get('/ventas/crear', [\App\Http\Controllers\VentaController::class, 'create'])->middleware('permission:ventas.crear')->name('ventas.create');
+        Route::post('/ventas', [\App\Http\Controllers\VentaController::class, 'store'])->middleware('permission:ventas.crear')->name('ventas.store');
+        Route::get('/ventas/{venta}', [\App\Http\Controllers\VentaController::class, 'show'])->name('ventas.show');
+                Route::get('/ventas/{venta}/comprobante/descargar',
+            [\App\Http\Controllers\VentaController::class, 'descargarComprobante'])
+            ->name('ventas.comprobante.descargar');
+
+        Route::get('/ventas/{venta}/comprobante/imprimir',
+            [\App\Http\Controllers\VentaController::class, 'imprimirComprobante'])
+            ->name('ventas.comprobante.imprimir');
+Route::post('/ventas/{venta}/anular', [\App\Http\Controllers\VentaController::class, 'anular'])->middleware('permission:ventas.anular')->name('ventas.anular');
+    });
+    Route::middleware('permission:caja.ver')->group(function () {
+        Route::get('/caja', [\App\Http\Controllers\CajaController::class, 'index'])->name('caja.index');
+        Route::get('/caja/{caja}', [\App\Http\Controllers\CajaController::class, 'show'])->name('caja.show');
+        Route::post('/caja/abrir', [\App\Http\Controllers\CajaController::class, 'abrir'])->middleware('permission:caja.abrir')->name('caja.abrir');
+        Route::post('/caja/movimiento', [\App\Http\Controllers\CajaController::class, 'movimiento'])->middleware('permission:caja.registrar_movimientos')->name('caja.movimiento');
+        Route::post('/caja/cerrar', [\App\Http\Controllers\CajaController::class, 'cerrar'])->middleware('permission:caja.cerrar')->name('caja.cerrar');
+    });
+});
+
+// ======================================================
+// REPORTES
+// ======================================================
+
+Route::middleware(['auth', 'permission:reportes.ver'])->group(function () {
+    Route::get('/reportes', [ReporteController::class, 'index'])
+        ->name('reportes.index');
+
+    Route::get('/reportes/exportar', [ReporteController::class, 'exportar'])
+        ->middleware('permission:reportes.exportar')
+        ->name('reportes.exportar');
+});
+
+// BUSCADOR GENERAL DEL SISTEMA
+Route::get('/buscar', [
+    \App\Http\Controllers\BusquedaGlobalController::class,
+    'index'
+])->middleware(['auth'])
+  ->name('busqueda.global');
+
+Route::middleware(['auth', 'permission:inventario.ajustar'])->group(function () {
+    Route::get('/inventario/inicial', [InventarioInicialController::class, 'create'])
+        ->name('inventario.inicial');
+
+    Route::post('/inventario/inicial', [InventarioInicialController::class, 'store'])
+        ->name('inventario.inicial.store');
+
+    Route::get('/inventario/costos', [InventarioInicialController::class, 'costos'])
+        ->name('inventario.costos');
+
+    Route::put('/inventario/costos/{insumo}', [InventarioInicialController::class, 'actualizarCosto'])
+        ->name('inventario.costos.actualizar');
+});
+
+// ======================================================
+// PANEL DEL REPARTIDOR
+// ======================================================
+
+Route::middleware(['auth', 'role:repartidor|administrador'])
+    ->prefix('repartidor')
+    ->name('repartidor.')
+    ->group(function () {
+        Route::get('/pedidos', [RepartidorController::class, 'index'])
+            ->middleware('permission:repartidor.ver_pedidos')
+            ->name('pedidos.index');
+
+        Route::get('/pedidos/{pedido}', [RepartidorController::class, 'show'])
+            ->middleware('permission:repartidor.ver_pedidos')
+            ->name('pedidos.show');
+
+        Route::patch('/pedidos/{pedido}/estado', [RepartidorController::class, 'actualizarEstado'])
+            ->middleware('permission:repartidor.actualizar_entrega')
+            ->name('pedidos.estado');
+    });

@@ -1,0 +1,434 @@
+@extends('adminlte::page')
+
+@section('adminlte_css')
+<style>
+    .content-header { padding-top: 8px !important; padding-bottom: 4px !important; }
+    .content { padding-top: 8px !important; }
+    .marisol-titulo { font-size: 1.35rem !important; margin-bottom: 2px !important; }
+    .marisol-subtitulo { font-size: .82rem !important; }
+    .marisol-card { margin-bottom: 12px !important; }
+    .marisol-card > .card-header { padding: .65rem .9rem !important; }
+    .marisol-card > .card-body { padding: .8rem .9rem !important; }
+    .marisol-card .card-title { font-size: .96rem !important; }
+    .info-box { min-height: 68px !important; margin-bottom: 10px !important; }
+    .info-box-icon { width: 62px !important; font-size: 1.5rem !important; }
+    .info-box-content { padding: 6px 10px !important; }
+    .info-box-number { font-size: 1.15rem !important; }
+    .marisol-tabla td, .marisol-tabla th { padding: .5rem .7rem !important; }
+    .table-responsive { margin-bottom: 0 !important; }
+    .row { margin-bottom: 0; }
+    .form-group { margin-bottom: .65rem !important; }
+    @media print {
+        .main-sidebar, .main-header, .content-header, .btn { display: none !important; }
+        .content-wrapper { margin-left: 0 !important; }
+    }
+</style>
+@stop
+
+@section('title', 'Control de caja')
+
+@section('content_header')
+    <div class="d-flex flex-wrap justify-content-between align-items-center">
+        <div>
+            <h1 class="marisol-titulo"><i class="fas fa-cash-register mr-2"></i>Control de caja</h1>
+            <p class="marisol-subtitulo mb-0">Apertura, movimientos y resumen de operaciones diarias</p>
+        </div>
+        <span class="marisol-badge-principal">
+            <i class="far fa-calendar-alt mr-1"></i>{{ now()->format('d/m/Y') }}
+        </span>
+    </div>
+@stop
+
+@section('content')
+
+@php
+    $abierta = $cajaActual && $cajaActual->estado === 'abierta';
+@endphp
+
+{{-- CAJA DEL DIA --}}
+<div class="marisol-card marisol-card-primary mb-4">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-wallet mr-2"></i>Caja del día</h3>
+        @if($cajaActual)
+            <span class="marisol-estado {{ $abierta ? 'marisol-estado-activo' : 'marisol-estado-inactivo' }}">
+                {{ $abierta ? 'Abierta' : 'Cerrada' }}
+            </span>
+        @endif
+    </div>
+
+    <div class="card-body">
+        @if(!$cajaActual)
+            <div class="text-center mb-4">
+                <i class="fas fa-lock-open fa-3x mb-3" style="color:var(--ma-dorado)"></i>
+                <h5 class="font-weight-bold">Todavía no has abierto la caja de hoy</h5>
+                <p class="marisol-subtitulo">Registra el efectivo inicial para comenzar las operaciones.</p>
+            </div>
+
+            <form method="POST" action="{{ route('caja.abrir') }}" class="marisol-formulario">
+                @csrf
+                <div class="form-row align-items-end">
+                    <div class="col-md-4 form-group">
+                        <label>Monto de apertura (S/)</label>
+                        <input class="form-control" type="number" name="monto_apertura"
+                               min="0" step="0.01" required value="{{ old('monto_apertura', '0.00') }}">
+                    </div>
+                    <div class="col-md-5 form-group">
+                        <label>Observaciones</label>
+                        <input class="form-control" name="observaciones" maxlength="500"
+                               value="{{ old('observaciones') }}" placeholder="Opcional">
+                    </div>
+                    <div class="col-md-3 form-group">
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fas fa-lock-open mr-1"></i>Abrir caja
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+        @else
+            <div class="row">
+                <div class="col-lg-4 col-md-6">
+                    <div class="info-box">
+                        <span class="info-box-icon" style="background:#e9f3ec;color:#39734b">
+                            <i class="fas fa-wallet"></i>
+                        </span>
+                        <div class="info-box-content">
+                            <span class="info-box-text">Monto de apertura</span>
+                            <span class="info-box-number">S/ {{ number_format($cajaActual->monto_apertura, 2) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <div class="info-box">
+                        <span class="info-box-icon" style="background:#f5eee2;color:#98702e">
+                            <i class="fas fa-coins"></i>
+                        </span>
+                        <div class="info-box-content">
+                            <span class="info-box-text">Efectivo esperado</span>
+                            <span class="info-box-number">S/ {{ number_format($cajaActual->monto_esperado, 2) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <div class="info-box">
+                        <span class="info-box-icon" style="background:#e8eff5;color:#426783">
+                            <i class="fas fa-receipt"></i>
+                        </span>
+                        <div class="info-box-content">
+                            <span class="info-box-text">Ventas completadas</span>
+                            <span class="info-box-number">{{ $resumen['ventas_operaciones'] }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if($abierta)
+                <div class="row mt-3">
+                    <div class="col-lg-6 mb-4">
+                        <div class="marisol-card marisol-card-info h-100">
+                            <div class="card-header">
+                                <h3 class="card-title"><i class="fas fa-exchange-alt mr-2"></i>Registrar movimiento</h3>
+                            </div>
+                            <div class="card-body">
+                                <form method="POST" action="{{ route('caja.movimiento') }}" class="marisol-formulario">
+                                    @csrf
+                                    <div class="form-row">
+                                        <div class="col-md-4 form-group">
+                                            <label>Tipo</label>
+                                            <select class="form-control" name="tipo" required>
+                                                <option value="ingreso">Ingreso</option>
+                                                <option value="egreso">Egreso</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-8 form-group">
+                                            <label>Concepto</label>
+                                            <input class="form-control" name="concepto" maxlength="180"
+                                                   value="{{ old('concepto') }}" required>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Monto (S/)</label>
+                                        <input class="form-control" type="number" name="monto"
+                                               min="0.01" step="0.01" value="{{ old('monto') }}" required>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Observación</label>
+                                        <textarea class="form-control" name="observacion" rows="2">{{ old('observacion') }}</textarea>
+                                    </div>
+
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-plus mr-1"></i>Registrar movimiento
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6 mb-4">
+                        <div class="marisol-card marisol-card-warning h-100">
+                            <div class="card-header">
+                                <h3 class="card-title"><i class="fas fa-lock mr-2"></i>Cerrar caja</h3>
+                            </div>
+                            <div class="card-body">
+                                <p class="marisol-subtitulo">
+                                    Cuenta el efectivo disponible e ingresa el monto real.
+                                    Los pagos digitales no forman parte del efectivo contado.
+                                </p>
+
+                                <div class="mb-3 p-3 rounded" style="background:#f8f5ef">
+                                    <small class="text-muted d-block">Efectivo esperado</small>
+                                    <strong class="h4 mb-0">S/ {{ number_format($cajaActual->monto_esperado, 2) }}</strong>
+                                </div>
+
+                                <form method="POST" action="{{ route('caja.cerrar') }}" class="marisol-formulario">
+                                    @csrf
+                                    <div class="form-group">
+                                        <label>Monto contado (S/)</label>
+                                        <input class="form-control" type="number" name="monto_cierre"
+                                               min="0" step="0.01" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-danger"
+                                            onclick="return confirm('¿Confirmas el cierre de caja? Después no podrás registrar más movimientos.')">
+                                        <i class="fas fa-lock mr-1"></i>Cerrar caja
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @else
+                <div class="alert alert-secondary mb-0">
+                    <i class="fas fa-check-circle mr-1"></i>
+                    La caja de hoy ya fue cerrada.
+                    Diferencia:
+                    <strong>S/ {{ number_format($cajaActual->diferencia, 2) }}</strong>
+                </div>
+            @endif
+
+            <a class="btn btn-outline-secondary btn-sm mt-2" href="{{ route('caja.show', $cajaActual) }}">
+                <i class="fas fa-file-alt mr-1"></i>Ver reporte completo de caja
+            </a>
+        @endif
+    </div>
+</div>
+
+{{-- RESUMEN DIARIO --}}
+@if($cajaActual)
+    <div class="mb-3">
+        <h4 class="marisol-titulo marisol-titulo-info">
+            <i class="fas fa-chart-bar mr-2"></i>Resumen del día
+        </h4>
+        <p class="marisol-subtitulo">Resultados de las operaciones registradas en esta caja.</p>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-3 col-md-6">
+            <div class="marisol-card marisol-card-primary mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <small class="text-muted">Total vendido</small>
+                            <h3 class="font-weight-bold mb-0">S/ {{ number_format($resumen['ventas_total'], 2) }}</h3>
+                        </div>
+                        <i class="fas fa-shopping-bag fa-2x" style="color:var(--ma-dorado)"></i>
+                    </div>
+                    <small class="text-muted">{{ $resumen['ventas_operaciones'] }} operaciones completadas</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="marisol-card marisol-card-success mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <small class="text-muted">Producción finalizada</small>
+                            <h3 class="font-weight-bold mb-0">{{ number_format($resumen['produccion_total'], 2) }}</h3>
+                        </div>
+                        <i class="fas fa-bread-slice fa-2x" style="color:var(--ma-verde)"></i>
+                    </div>
+                    <small class="text-muted">{{ $resumen['produccion_lotes'] }} lotes finalizados</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="marisol-card marisol-card-info mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <small class="text-muted">Ingresos de efectivo</small>
+                            <h3 class="font-weight-bold mb-0">S/ {{ number_format($resumen['ingresos_efectivo'], 2) }}</h3>
+                        </div>
+                        <i class="fas fa-arrow-down fa-2x text-success"></i>
+                    </div>
+                    <small class="text-muted">Incluye movimientos manuales en efectivo</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="marisol-card marisol-card-warning mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <small class="text-muted">Egresos de efectivo</small>
+                            <h3 class="font-weight-bold mb-0">S/ {{ number_format($resumen['egresos_efectivo'], 2) }}</h3>
+                        </div>
+                        <i class="fas fa-arrow-up fa-2x" style="color:var(--ma-dorado)"></i>
+                    </div>
+                    <small class="text-muted">Salidas registradas en caja</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        {{-- VENTAS POR MEDIO --}}
+        <div class="col-lg-6 mb-4">
+            <div class="marisol-card marisol-card-primary h-100">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-credit-card mr-2"></i>Ventas por medio de pago</h3>
+                </div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table marisol-tabla table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Medio de pago</th>
+                                <th class="text-center">Operaciones</th>
+                                <th class="text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($resumen['ventas_por_medio'] as $item)
+                                <tr>
+                                    <td>{{ $item['medio'] }}</td>
+                                    <td class="text-center">{{ $item['operaciones'] }}</td>
+                                    <td class="text-right font-weight-bold">S/ {{ number_format($item['total'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center text-muted py-4">Todavía no hay ventas completadas.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        {{-- PRODUCCION --}}
+        <div class="col-lg-6 mb-4">
+            <div class="marisol-card marisol-card-success h-100">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-industry mr-2"></i>Producción finalizada</h3>
+                </div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table marisol-tabla table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-center">Lotes</th>
+                                <th class="text-right">Cantidad elaborada</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($resumen['produccion_por_producto'] as $item)
+                                <tr>
+                                    <td>{{ $item['nombre'] }}</td>
+                                    <td class="text-center">{{ $item['lotes'] }}</td>
+                                    <td class="text-right font-weight-bold">{{ number_format($item['cantidad'], 4) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center text-muted py-4">No hay producción finalizada en esta fecha.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        {{-- PRODUCTOS VENDIDOS --}}
+        <div class="col-12 mb-4">
+            <div class="marisol-card marisol-card-info">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-bread-slice mr-2"></i>Productos vendidos</h3>
+                </div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table marisol-tabla table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-right">Cantidad vendida</th>
+                                <th class="text-right">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($resumen['productos_vendidos'] as $item)
+                                <tr>
+                                    <td>{{ $item['nombre'] }}</td>
+                                    <td class="text-right">{{ number_format($item['cantidad'], 4) }}</td>
+                                    <td class="text-right font-weight-bold">S/ {{ number_format($item['total'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center text-muted py-4">Todavía no hay productos vendidos.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+@endif
+
+{{-- HISTORIAL --}}
+<div class="marisol-card marisol-card-primary">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-history mr-2"></i>Historial de cajas</h3>
+    </div>
+    <div class="card-body p-0 table-responsive">
+        <table class="table marisol-tabla table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th class="text-right">Apertura</th>
+                    <th class="text-right">Esperado</th>
+                    <th class="text-right">Contado</th>
+                    <th class="text-right">Diferencia</th>
+                    <th>Estado</th>
+                    <th class="text-center">Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($cajas as $c)
+                    <tr>
+                        <td>{{ $c->fecha->format('d/m/Y') }}</td>
+                        <td class="text-right">S/ {{ number_format($c->monto_apertura, 2) }}</td>
+                        <td class="text-right">S/ {{ number_format($c->monto_esperado, 2) }}</td>
+                        <td class="text-right">{{ $c->monto_cierre === null ? '—' : 'S/ '.number_format($c->monto_cierre, 2) }}</td>
+                        <td class="text-right">{{ $c->diferencia === null ? '—' : 'S/ '.number_format($c->diferencia, 2) }}</td>
+                        <td>
+                            <span class="marisol-estado {{ $c->estado === 'abierta' ? 'marisol-estado-activo' : 'marisol-estado-inactivo' }}">
+                                {{ ucfirst($c->estado) }}
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <a class="btn btn-sm btn-outline-primary" href="{{ route('caja.show', $c) }}" title="Ver reporte">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7" class="text-center text-muted py-4">Todavía no hay cajas registradas.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    @if($cajas->hasPages())
+        <div class="card-footer">{{ $cajas->links() }}</div>
+    @endif
+</div>
+
+@stop

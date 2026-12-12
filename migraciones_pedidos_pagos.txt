@@ -1,0 +1,777 @@
+﻿
+
+========================================
+ARCHIVO: 2026_11_26_061626_create_pagos_compra_table.php
+========================================
+
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('pagos_compra', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('compra_id')
+                ->constrained('compras')
+                ->restrictOnDelete();
+
+            $table->foreignId('usuario_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            $table->date('fecha_pago');
+            $table->decimal('monto', 14, 2);
+            $table->string('medio_pago', 20);
+            $table->string('referencia', 100)->nullable();
+            $table->text('observacion')->nullable();
+
+            $table->timestamps();
+
+            $table->index(['compra_id', 'fecha_pago']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pagos_compra');
+    }
+};
+
+
+
+========================================
+ARCHIVO: 2026_11_26_070000_create_medios_pago_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('medios_pago', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre', 20)->unique();
+            $table->boolean('activo')->default(true);
+            $table->timestamps();
+        });
+
+        DB::table('medios_pago')->insert([
+            [
+                'nombre' => 'Efectivo',
+                'activo' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'nombre' => 'Yape',
+                'activo' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('medios_pago');
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_11_26_220413_create_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('pedidos', function (Blueprint $table) {
+            $table->id();
+            $table->string('codigo', 40)->unique();
+
+            $table->foreignId('cliente_id')
+                ->nullable()
+                ->constrained('clientes')
+                ->nullOnDelete();
+
+            $table->string('cliente_nombre', 150);
+            $table->string('cliente_celular', 30);
+            $table->string('tipo_entrega', 20);
+            $table->string('direccion_entrega', 500)->nullable();
+
+            $table->string('modalidad_pago', 20);
+            $table->decimal('subtotal', 14, 2);
+            $table->decimal('costo_entrega', 14, 2)->default(0);
+            $table->decimal('total', 14, 2);
+            $table->decimal('adelanto_requerido', 14, 2)->default(0);
+            $table->decimal('monto_pagado', 14, 2)->default(0);
+            $table->decimal('saldo_pendiente', 14, 2);
+
+            $table->string('estado_pedido', 30)->default('pendiente');
+            $table->string('estado_pago', 30)->default('pendiente');
+            $table->text('observaciones')->nullable();
+
+            $table->timestamps();
+
+            $table->index(['estado_pedido', 'created_at']);
+            $table->index(['estado_pago', 'created_at']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pedidos');
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_11_26_220414_create_pedido_detalles_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('pedido_detalles', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('pedido_id')
+                ->constrained('pedidos')
+                ->cascadeOnDelete();
+
+            $table->foreignId('producto_id')
+                ->constrained('productos')
+                ->restrictOnDelete();
+
+            $table->string('producto_nombre', 150);
+            $table->decimal('cantidad', 12, 3);
+            $table->decimal('cantidad_presentacion', 12, 3);
+            $table->string('unidad_medida', 50);
+            $table->decimal('precio_unitario', 14, 2);
+            $table->decimal('subtotal', 14, 2);
+
+            $table->timestamps();
+
+            $table->index('producto_id');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pedido_detalles');
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_11_26_220417_create_pago_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('pago_pedidos', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('pedido_id')
+                ->constrained('pedidos')
+                ->cascadeOnDelete();
+
+            $table->foreignId('medio_pago_id')
+                ->constrained('medios_pago')
+                ->restrictOnDelete();
+
+            $table->string('tipo_pago', 20);
+            $table->decimal('monto', 14, 2);
+            $table->string('estado', 20)->default('pendiente');
+            $table->string('comprobante_archivo', 500)->nullable();
+            $table->string('referencia', 100)->nullable();
+            $table->timestamp('pagado_en')->nullable();
+            $table->text('observacion')->nullable();
+
+            $table->timestamps();
+
+            $table->index(['pedido_id', 'estado']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pago_pedidos');
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_11_27_001121_add_fecha_entrega_to_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->date('fecha_entrega')->nullable()->after('cliente_celular');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->dropColumn('fecha_entrega');
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_11_27_070849_create_configuracion_pagos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('configuracion_pagos', function (Blueprint $table) {
+            $table->id();
+            $table->string('numero_yape', 30)->nullable();
+            $table->string('qr_path')->nullable();
+            $table->boolean('activo')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('configuracion_pagos');
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_11_27_074525_create_configuracion_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('configuracion_pedidos', function (Blueprint $table) {
+            $table->id();
+
+            $table->decimal('maximo_sin_adelanto', 14, 2)->default(30);
+            $table->decimal('monto_desde_adelanto', 14, 2)->default(50);
+            $table->decimal('adelanto_minimo_intermedio', 14, 2)->default(10);
+            $table->decimal('porcentaje_adelanto', 5, 2)->default(50);
+
+            $table->boolean('permitir_pagos_parciales')->default(true);
+            $table->boolean('permitir_efectivo')->default(true);
+            $table->boolean('permitir_yape')->default(true);
+
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('configuracion_pedidos');
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_03_120000_add_venta_id_to_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->foreignId('venta_id')
+                ->nullable()
+                ->unique()
+                ->constrained('ventas')
+                ->nullOnDelete();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('venta_id');
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_03_111235_ajustar_precision_pedido_detalles.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::table('pedido_detalles', function (Blueprint $table) {
+            $table->decimal('cantidad', 14, 4)->change();
+            $table->decimal('precio_unitario', 14, 4)->change();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pedido_detalles', function (Blueprint $table) {
+            $table->decimal('cantidad', 12, 3)->change();
+            $table->decimal('precio_unitario', 14, 2)->change();
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_03_114854_add_delivery_settings_to_configuracion_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            $table->decimal('costo_delivery', 10, 2)->default(3.00);
+            $table->boolean('delivery_activo')->default(true);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            $table->dropColumn(['costo_delivery', 'delivery_activo']);
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_03_114854_add_delivery_settings_to_configuracion_pedidos_table.php.bak
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            //
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            //
+        });
+    }
+};
+
+
+
+========================================
+ARCHIVO: 2026_12_03_121700_add_pedidos_activos_to_configuracion_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            $table->boolean('pedidos_activos')->default(true);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            $table->dropColumn('pedidos_activos');
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_03_130000_add_configuracion_to_medios_pago_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('medios_pago', function (Blueprint $table) {
+            $table->text('instrucciones')->nullable();
+            $table->boolean('requiere_comprobante')->default(false);
+            $table->boolean('pago_al_recibir')->default(false);
+        });
+
+        DB::table('medios_pago')->where('nombre', 'Efectivo')->update([
+            'pago_al_recibir' => true,
+        ]);
+
+        DB::table('medios_pago')->where('nombre', 'Yape')->update([
+            'requiere_comprobante' => true,
+        ]);
+    }
+
+    public function down(): void
+    {
+        Schema::table('medios_pago', function (Blueprint $table) {
+            $table->dropColumn([
+                'instrucciones',
+                'requiere_comprobante',
+                'pago_al_recibir',
+            ]);
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_11_064612_add_horarios_to_configuracion_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            $table->json('horario_recepcion')->nullable();
+            $table->json('horario_recojo')->nullable();
+            $table->json('horario_delivery')->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('configuracion_pedidos', function (Blueprint $table) {
+            $table->dropColumn([
+                'horario_recepcion',
+                'horario_recojo',
+                'horario_delivery',
+            ]);
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_11_075240_add_delivery_fields_to_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->time('hora_entrega_solicitada')
+                ->nullable()
+                ->after('fecha_entrega');
+
+            $table->time('hora_entrega_acordada')
+                ->nullable()
+                ->after('hora_entrega_solicitada');
+
+            $table->foreignId('repartidor_id')
+                ->nullable()
+                ->after('hora_entrega_acordada')
+                ->constrained('users')
+                ->nullOnDelete();
+
+            $table->string('estado_entrega', 30)
+                ->default('pendiente_preparacion')
+                ->after('repartidor_id');
+
+            $table->index(['estado_entrega', 'fecha_entrega']);
+            $table->index('repartidor_id');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->dropIndex(['estado_entrega', 'fecha_entrega']);
+            $table->dropConstrainedForeignId('repartidor_id');
+
+            $table->dropColumn([
+                'hora_entrega_solicitada',
+                'hora_entrega_acordada',
+                'estado_entrega',
+            ]);
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_11_075240_add_delivery_fields_to_pedidos_table.php.bak_20261211_075304
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            //
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            //
+        });
+    }
+};
+
+
+
+========================================
+ARCHIVO: 2026_12_11_081049_create_notifications_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('notifications');
+    }
+};
+
+
+
+========================================
+ARCHIVO: 2026_12_11_093030_add_delivery_confirmation_fields_to_pedidos_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->string('constancia_entrega_archivo', 500)->nullable();
+            $table->string('recibido_por', 150)->nullable();
+            $table->text('observacion_entrega')->nullable();
+            $table->timestamp('entregado_en')->nullable();
+            $table->foreignId('entregado_por_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('entregado_por_id');
+
+            $table->dropColumn([
+                'constancia_entrega_archivo',
+                'recibido_por',
+                'observacion_entrega',
+                'entregado_en',
+            ]);
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_11_093030_add_delivery_confirmation_fields_to_pedidos_table.php.bak_registro_responsable
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->string('constancia_entrega_archivo', 500)->nullable();
+            $table->string('recibido_por', 150)->nullable();
+            $table->text('observacion_entrega')->nullable();
+            $table->timestamp('entregado_en')->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pedidos', function (Blueprint $table) {
+            $table->dropColumn([
+                'constancia_entrega_archivo',
+                'recibido_por',
+                'observacion_entrega',
+                'entregado_en',
+            ]);
+        });
+    }
+};
+
+
+========================================
+ARCHIVO: 2026_12_11_112917_add_pedido_id_to_movimientos_inventario_table.php
+========================================
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('movimientos_inventario', function (Blueprint $table) {
+            $table->foreignId('pedido_id')
+                ->nullable()
+                ->after('produccion_id')
+                ->constrained('pedidos')
+                ->nullOnDelete();
+
+            $table->index(['pedido_id', 'producto_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('movimientos_inventario', function (Blueprint $table) {
+            $table->dropIndex(['pedido_id', 'producto_id']);
+            $table->dropConstrainedForeignId('pedido_id');
+        });
+    }
+};

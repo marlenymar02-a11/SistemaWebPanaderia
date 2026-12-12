@@ -1,0 +1,370 @@
+@extends('adminlte::page')
+
+@section('title', 'Nueva venta')
+
+@section('content_header')
+    <h1 class="marisol-titulo marisol-titulo-success"><i class="fas fa-cash-register mr-2"></i>Registrar venta</h1><p class="marisol-subtitulo">Registra los productos, elige cómo deseas venderlos y verifica el total.</p>
+@stop
+
+@section('content')
+@if(!$productos->count())
+    <div class="alert alert-warning">
+        No hay productos activos con stock disponible. Registra producción o revisa el inventario.
+    </div>
+@endif
+
+<form method="POST" action="{{ route('ventas.store') }}" id="formVenta" class="marisol-ventas">
+    @csrf
+
+    <div class="card marisol-card marisol-card-success">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fas fa-receipt mr-2"></i>Datos de la venta</h3>
+        </div>
+
+        <div class="card-body">
+            <div class="form-row align-items-end marisol-datos-venta">
+                <div class="form-group col-lg-4 col-md-6">
+                    <label><i class="fas fa-user mr-1"></i>Cliente</label>
+                    <select class="form-control" name="cliente_id">
+                        <option value="">Cliente general</option>
+                        @foreach($clientes as $c)
+                            <option value="{{ $c->id }}">
+                                {{ $c->user?->name }} — {{ $c->celular }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="form-group col-lg-3 col-md-6">
+                    <label><i class="fas fa-wallet mr-1"></i>Medio de pago</label>
+                    <select class="form-control" name="medio_pago_id" required>
+                        @foreach($medios as $m)
+                            <option value="{{ $m->id }}">{{ $m->nombre }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="form-group col-lg-2 col-md-4">
+                    <label><i class="fas fa-tag mr-1"></i>Descuento (S/)</label>
+                    <input class="form-control" type="number" name="descuento"
+                        id="descuento" min="0" step="0.01" value="0">
+                </div>
+
+                <div class="form-group col-lg-3 col-md-8">
+                    <label><i class="fas fa-comment-alt mr-1"></i>Observaciones</label>
+                    <input class="form-control" name="observaciones"
+                        maxlength="2000" placeholder="Opcional">
+                </div>
+            </div>
+
+            <hr>
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="font-weight-bold mb-0">Productos de la venta</h5>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="agregarFila">
+                    <i class="fas fa-plus mr-1"></i> Agregar producto
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover marisol-tabla" id="tablaItems">
+                    <thead>
+                        <tr>
+                            <th class="text-left" style="min-width:180px">Producto</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center" style="min-width:130px">Modalidad</th>
+                            <th class="text-center" style="min-width:140px">Valor ingresado</th>
+                            <th class="text-right">Precio unitario</th>
+                            <th class="text-right">Unidades calculadas</th>
+                            <th class="text-right">Subtotal</th>
+                            <th class="text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div class="text-right">
+                <h5>Subtotal: S/ <span id="subtotalVista">0.00</span></h5>
+                <h3 class="marisol-total-venta">Total: S/ <span id="totalVista">0.00</span></h3>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <button class="btn btn-success"
+                {{ !$productos->count() || !$medios->count() ? 'disabled' : '' }}>
+                <i class="fas fa-check mr-1"></i> Registrar venta
+            </button>
+
+            <a href="{{ route('ventas.index') }}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </div>
+    </div>
+</form>
+@stop
+
+@section('css')
+<style>
+    .marisol-datos-venta .form-group {
+        margin-bottom: 1rem;
+    }
+
+    .marisol-datos-venta label {
+        font-size: .88rem;
+        font-weight: 700;
+        color: #38291f;
+        margin-bottom: .4rem;
+    }
+
+    .marisol-datos-venta label i {
+        color: #a47a46;
+    }
+
+    .marisol-ventas .marisol-tabla {
+        min-width: 1050px;
+        margin-bottom: 0;
+        font-size: .88rem;
+    }
+
+    .marisol-ventas .marisol-tabla th {
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .marisol-ventas .marisol-tabla td {
+        vertical-align: middle;
+    }
+
+    .marisol-ventas .marisol-tabla td:nth-child(1) {
+        text-align: left;
+    }
+
+    .marisol-ventas .marisol-tabla td:nth-child(2),
+    .marisol-ventas .marisol-tabla td:nth-child(3),
+    .marisol-ventas .marisol-tabla td:nth-child(4),
+    .marisol-ventas .marisol-tabla td:nth-child(8) {
+        text-align: center;
+    }
+
+    .marisol-ventas .marisol-tabla td:nth-child(5),
+    .marisol-ventas .marisol-tabla td:nth-child(6),
+    .marisol-ventas .marisol-tabla td:nth-child(7) {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .marisol-ventas .marisol-tabla .form-control {
+        min-width: 95px;
+        font-size: .85rem;
+    }
+
+    .marisol-resumen-venta {
+        padding: .9rem 1.25rem;
+        background: #faf8f6;
+        border: 1px solid #e8dfd7;
+        border-radius: 9px;
+    }
+    .marisol-total-venta {
+        color: #38291f;
+        font-weight: 800;
+        margin: .5rem 0 0;
+    }
+</style>
+@stop
+
+<script type="application/json" id="productos-data">
+@json($productos->map(function ($p) {
+    return [
+        'id' => $p->id,
+        'nombre' => $p->nombre,
+        'stock' => (float) $p->stock_actual,
+        'precio' => (float) $p->precio_por_unidad,
+        'unidad' => $p->unidadMedida?->abreviatura,
+    ];
+})->values())
+</script>
+@section('js')
+<script>
+(function () {
+    const productos = JSON.parse(
+    document.getElementById('productos-data').textContent
+);
+
+    const tbody = document.querySelector('#tablaItems tbody');
+    let contador = 0;
+
+    function calcularFila(tr) {
+        const opcion = tr.querySelector('.producto').selectedOptions[0];
+        const precio = Number(opcion?.dataset.precio || 0);
+        const modo = tr.querySelector('.modo').value;
+        const entrada = Number(tr.querySelector('.valor').value || 0);
+
+        let cantidad = 0;
+
+        if (precio > 0 && entrada > 0) {
+            cantidad = modo === 'unidad'
+                ? entrada
+                : Math.floor((entrada / precio) * 10000 + 0.0000001) / 10000;
+        }
+
+        const subtotal = Math.round(cantidad * precio * 100) / 100;
+
+        tr.querySelector('.calculado').textContent = cantidad.toFixed(4).replace(/\.?0+$/, '') || '0';
+        tr.querySelector('.linea').textContent = subtotal.toFixed(2);
+
+        return subtotal;
+    }
+
+    function recalcular() {
+        let subtotal = 0;
+
+        tbody.querySelectorAll('tr').forEach(tr => {
+            subtotal += calcularFila(tr);
+        });
+
+        const descuento = Number(document.querySelector('#descuento').value || 0);
+
+        document.querySelector('#subtotalVista').textContent = subtotal.toFixed(2);
+        document.querySelector('#totalVista').textContent =
+            Math.max(0, subtotal - descuento).toFixed(2);
+    }
+
+    function actualizarModalidad(tr) {
+        const modo = tr.querySelector('.modo').value;
+        const entrada = tr.querySelector('.valor');
+
+        if (modo === 'unidad') {
+            entrada.name = `items[${tr.dataset.indice}][cantidad]`;
+            entrada.placeholder = 'Ej. 5';
+            entrada.step = '0.0001';
+            entrada.min = '0.0001';
+            entrada.value = '1';
+            tr.querySelector('.etiqueta-valor').textContent = 'Unidades';
+        } else {
+            entrada.name = `items[${tr.dataset.indice}][monto]`;
+            entrada.placeholder = 'Ej. 2.00';
+            entrada.step = '0.01';
+            entrada.min = '0.01';
+            entrada.value = '';
+            tr.querySelector('.etiqueta-valor').textContent = 'Importe (S/)';
+        }
+
+        recalcular();
+    }
+
+    function agregar() {
+        const indice = contador++;
+        const tr = document.createElement('tr');
+        tr.dataset.indice = indice;
+
+        const celdaProducto = document.createElement('td');
+        const selectProducto = document.createElement('select');
+        selectProducto.className = 'form-control producto';
+        selectProducto.name = `items[${indice}][producto_id]`;
+        selectProducto.required = true;
+
+        const inicial = new Option('Seleccionar...', '');
+        selectProducto.add(inicial);
+
+        productos.forEach(p => {
+            const opcion = new Option(p.nombre, p.id);
+            opcion.dataset.stock = p.stock;
+            opcion.dataset.precio = p.precio;
+            selectProducto.add(opcion);
+        });
+
+        celdaProducto.appendChild(selectProducto);
+
+        const celdaStock = document.createElement('td');
+        celdaStock.className = 'stock';
+        celdaStock.textContent = '—';
+
+        const celdaModo = document.createElement('td');
+        const selectModo = document.createElement('select');
+        selectModo.className = 'form-control modo';
+        selectModo.name = `items[${indice}][modo]`;
+        selectModo.innerHTML =
+            '<option value="unidad">Por unidad</option><option value="soles">Por soles</option>';
+        celdaModo.appendChild(selectModo);
+
+        const celdaValor = document.createElement('td');
+        const etiqueta = document.createElement('small');
+        etiqueta.className = 'd-block text-muted etiqueta-valor mb-1';
+        etiqueta.textContent = 'Unidades';
+
+        const entrada = document.createElement('input');
+        entrada.type = 'number';
+        entrada.className = 'form-control valor';
+        entrada.name = `items[${indice}][cantidad]`;
+        entrada.min = '0.0001';
+        entrada.step = '0.0001';
+        entrada.value = '1';
+        entrada.required = true;
+
+        celdaValor.append(etiqueta, entrada);
+
+        const celdaPrecio = document.createElement('td');
+        celdaPrecio.className = 'precio';
+        celdaPrecio.textContent = '—';
+
+        const celdaCalculado = document.createElement('td');
+        celdaCalculado.className = 'calculado';
+        celdaCalculado.textContent = '0';
+
+        const celdaSubtotal = document.createElement('td');
+        celdaSubtotal.className = 'linea';
+        celdaSubtotal.textContent = '0.00';
+
+        const celdaAccion = document.createElement('td');
+        const quitar = document.createElement('button');
+        quitar.type = 'button';
+        quitar.className = 'btn btn-sm btn-outline-danger';
+        quitar.innerHTML = '<i class="fas fa-trash"></i>';
+        celdaAccion.appendChild(quitar);
+
+        tr.append(
+            celdaProducto,
+            celdaStock,
+            celdaModo,
+            celdaValor,
+            celdaPrecio,
+            celdaCalculado,
+            celdaSubtotal,
+            celdaAccion
+        );
+
+        tbody.appendChild(tr);
+
+        selectProducto.addEventListener('change', () => {
+            const opcion = selectProducto.selectedOptions[0];
+            celdaStock.textContent = opcion.dataset.stock ?? '—';
+            celdaPrecio.textContent = opcion.dataset.precio
+                ? 'S/ ' + Number(opcion.dataset.precio).toFixed(4)
+                : '—';
+            recalcular();
+        });
+
+        selectModo.addEventListener('change', () => actualizarModalidad(tr));
+        entrada.addEventListener('input', recalcular);
+
+        quitar.addEventListener('click', () => {
+            tr.remove();
+            recalcular();
+        });
+    }
+
+    document.querySelector('#agregarFila').addEventListener('click', agregar);
+    document.querySelector('#descuento').addEventListener('input', recalcular);
+
+    document.querySelector('#formVenta').addEventListener('submit', event => {
+        if (!tbody.querySelector('tr')) {
+            event.preventDefault();
+            alert('Agrega al menos un producto.');
+        }
+    });
+
+    agregar();
+})();
+</script>
+@stop

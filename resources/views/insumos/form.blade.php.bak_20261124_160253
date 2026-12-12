@@ -1,0 +1,20 @@
+@php($actual = $insumo ?? null)
+<div class="card card-outline" style="border-top:3px solid #6B3E2E"><div class="card-body"><div class="row">
+<div class="col-md-6 form-group"><label>Nombre del insumo *</label><input name="nombre" class="form-control" maxlength="150" value="{{ old('nombre',$actual?->nombre) }}" required placeholder="Ej. Harina"></div>
+<div class="col-md-6 form-group"><label>Categoría *</label><div class="input-group"><select name="categoria_id" id="categoria_id" class="form-control" required><option value="">Seleccionar categoría</option>@foreach($categorias as $c)<option value="{{ $c->id }}" @selected(old('categoria_id',$actual?->categoria_id)==$c->id)>{{ $c->nombre }}</option>@endforeach</select><div class="input-group-append"><button type="button" class="btn btn-outline-secondary" data-toggle="modal" data-target="#modalCategoria"><i class="fas fa-plus"></i></button></div></div></div>
+<div class="col-md-6 form-group"><label>Unidad de medida *</label><select name="unidad_medida_id" class="form-control" required><option value="">Seleccionar unidad</option>@foreach($unidades as $u)<option value="{{ $u->id }}" @selected(old('unidad_medida_id',$actual?->unidad_medida_id)==$u->id)>{{ $u->nombre }} ({{ $u->abreviatura }})</option>@endforeach</select></div>
+<div class="col-md-6 form-group"><label>Costo por unidad de medida (S/) *</label><input type="number" name="costo_unitario" class="form-control" min="0" step="0.0001" value="{{ old('costo_unitario',$actual?->costo_unitario ?? '0.0000') }}" required><small class="text-muted">Ejemplo: costo por kg, g, litro o unidad seleccionada.</small></div>
+<div class="col-12 form-group"><label>Descripción</label><textarea name="descripcion" class="form-control" rows="2" maxlength="500">{{ old('descripcion',$actual?->descripcion) }}</textarea></div>
+<div class="col-md-4 form-group"><label>Estado</label><select name="activo" class="form-control"><option value="1" @selected(old('activo',$actual?->activo ?? true))>Activo</option><option value="0" @selected((string)old('activo',$actual?->activo ?? true)==='0')>Inactivo</option></select></div>
+</div></div><div class="card-footer d-flex justify-content-end"><a href="{{ route('insumos.index') }}" class="btn btn-secondary mr-2">Cancelar</a><button class="btn btn-marisol-dorado"><i class="fas fa-save mr-1"></i>Guardar insumo</button></div></div>
+<div class="modal fade" id="modalCategoria" tabindex="-1"><div class="modal-dialog"><form id="formCategoriaRapida" class="modal-content">@csrf
+<div class="modal-header"><h5 class="modal-title">Crear categoría de insumo</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+<div class="modal-body"><input type="hidden" name="tipo" value="insumo"><div class="form-group"><label>Nombre *</label><input name="nombre" class="form-control" required maxlength="100"></div><div class="form-group"><label>Descripción</label><input name="descripcion" class="form-control" maxlength="255"></div><div id="errorCategoria" class="text-danger small"></div></div>
+<div class="modal-footer"><button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button><button class="btn btn-marisol-dorado">Crear y seleccionar</button></div></form></div></div>
+@stop
+@section('adminlte_js')
+@parent
+<script>
+document.getElementById('formCategoriaRapida').addEventListener('submit',async function(e){e.preventDefault();const f=e.currentTarget,b=f.querySelector('button.btn-marisol-dorado');b.disabled=true;try{const r=await fetch('{{ route('categorias.store') }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'},body:new FormData(f)});const d=await r.json();if(!r.ok)throw new Error(d.message||Object.values(d.errors||{}).flat().join(' '));document.getElementById('categoria_id').add(new Option(d.nombre,d.id,true,true));$('#modalCategoria').modal('hide');f.reset();document.getElementById('errorCategoria').textContent='';}catch(x){document.getElementById('errorCategoria').textContent=x.message;}finally{b.disabled=false;}});
+</script>
+@stop

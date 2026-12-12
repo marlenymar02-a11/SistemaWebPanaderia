@@ -1,0 +1,15 @@
+@extends('adminlte::page')
+
+@section('title', 'Editar receta')
+
+@section('content_header')
+    <h1 class="font-weight-bold">Editar receta</h1>
+@stop
+
+@section('content')
+    <form action="{{ route('recetas.update', $receta) }}" method="POST">
+        @csrf
+        @method('PUT')
+        @include('recetas.form')
+    </form>
+@stop

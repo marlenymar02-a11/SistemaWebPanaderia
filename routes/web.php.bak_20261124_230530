@@ -1,0 +1,155 @@
+
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\ProveedorController;
+use App\Http\Controllers\UnidadMedidaController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\CategoriaController;   
+use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\InsumoController;
+use App\Http\Controllers\UsuarioController;
+
+/*
+|--------------------------------------------------------------------------
+| Rutas de autenticación
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('guest')->group(function () {
+
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])
+        ->name('login');
+
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->name('login.store');
+
+    Route::get('/registro', [RegisteredUserController::class, 'create'])
+        ->name('register');
+
+    Route::post('/registro', [RegisteredUserController::class, 'store'])
+        ->name('register.store');
+
+    Route::get('/forgot-password', [
+        \App\Http\Controllers\Auth\PasswordResetLinkController::class,
+        'create'
+    ])->name('password.request');
+
+    Route::post('/forgot-password', [
+        \App\Http\Controllers\Auth\PasswordResetLinkController::class,
+        'store'
+    ])->name('password.email');
+
+    Route::get('/reset-password/{token}', [
+        \App\Http\Controllers\Auth\NewPasswordController::class,
+        'create'
+    ])->name('password.reset');
+
+    Route::post('/reset-password', [
+        \App\Http\Controllers\Auth\NewPasswordController::class,
+        'store'
+    ])->name('password.store');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Catálogo público
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', function () {
+    return redirect()->route('catalogo');
+});
+
+Route::get('/catalogo', function () {
+    return view('publico.catalogo');
+})->name('catalogo');
+
+/*
+|--------------------------------------------------------------------------
+| Cerrar sesión
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
+/*
+|--------------------------------------------------------------------------
+| Panel administrativo
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'role:administrador|maestro_panadero|ayudante'
+])->group(function () {
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Perfil y seguridad de la cuenta
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+
+    Route::get('/perfil/contrasena', [PerfilController::class, 'mostrarContrasena'])
+        ->name('perfil.contrasena');
+
+    Route::put('/perfil/contrasena', [PerfilController::class, 'actualizarContrasena'])
+        ->name('perfil.contrasena.actualizar');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Administración de unidades de medida y proveedores
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'role:administrador'])->group(function () {
+
+    // Unidades de medida
+    Route::resource('unidades-medida', UnidadMedidaController::class);
+
+    Route::resource('proveedores', ProveedorController::class);
+
+    Route::patch(
+        '/proveedores/{proveedore}/activar',
+        [ProveedorController::class, 'activar']
+    )->name('proveedores.activar');
+
+
+    /* Categorías */
+    Route::resource('categorias', CategoriaController::class);
+
+    Route::patch(
+        '/categorias/{categoria}/estado',
+        [CategoriaController::class, 'cambiarEstado']
+    )->name('categorias.estado');
+    /* Fin categorías */
+
+
+    Route::resource('productos', ProductoController::class)->except(['show']);
+    Route::get('productos/{producto}', [ProductoController::class, 'show'])->name('productos.show');
+   Route::patch('/productos/{producto}/activar', [ProductoController::class, 'activar'])->name('productos.activar');
+
+   /*Insumos */
+    Route::resource('insumos', InsumoController::class);
+
+    Route::patch('/insumos/{insumo}/activar', [InsumoController::class, 'activar'])
+        ->name('insumos.activar');
+
+    Route::patch('/insumos/{insumo}/desactivar', [InsumoController::class, 'desactivar'])
+        ->name('insumos.desactivar');
+
+    /*Fin Insumos */
+   Route::resource('usuarios', UsuarioController::class);
+});

@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Pedido extends Model
+{
+    protected $fillable = [
+        'codigo',
+        'cliente_id',
+        'cliente_nombre',
+        'cliente_celular',
+        'fecha_entrega',
+        'tipo_entrega',
+        'direccion_entrega',
+        'modalidad_pago',
+        'subtotal',
+        'costo_entrega',
+        'total',
+        'adelanto_requerido',
+        'monto_pagado',
+        'saldo_pendiente',
+        'estado_pedido',
+        'estado_pago',
+        'observaciones',
+        'venta_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'fecha_entrega' => 'date',
+            'subtotal' => 'decimal:2',
+            'costo_entrega' => 'decimal:2',
+            'total' => 'decimal:2',
+            'adelanto_requerido' => 'decimal:2',
+            'monto_pagado' => 'decimal:2',
+            'saldo_pendiente' => 'decimal:2',
+        ];
+    }
+
+    public function cliente(): BelongsTo
+    {
+        return $this->belongsTo(Cliente::class);
+    }
+
+    public function detalles(): HasMany
+    {
+        return $this->hasMany(PedidoDetalle::class);
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoPedido::class);
+    }
+
+    public function venta(): BelongsTo
+    {
+        return $this->belongsTo(Venta::class);
+    }}

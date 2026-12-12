@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\ConfiguracionPedido;
+use Illuminate\Http\Request;
+
+class ConfiguracionPedidosController extends Controller
+{
+    public function index()
+    {
+        $configuracion = ConfiguracionPedido::first()
+            ?? new ConfiguracionPedido([
+                'pedidos_activos' => true,
+                'costo_delivery' => 3.00,
+                'delivery_activo' => true,
+            ]);
+
+        return view('configuracion-pedidos.index', compact('configuracion'));
+    }
+
+    public function update(Request $request)
+    {
+        $datos = $request->validate([
+            'costo_delivery' => ['required', 'numeric', 'min:0', 'max:1000'],
+        ]);
+
+        $configuracion = ConfiguracionPedido::firstOrCreate([]);
+
+        $configuracion->fill([
+            'pedidos_activos' => $request->boolean('pedidos_activos'),
+            'delivery_activo' => $request->boolean('delivery_activo'),
+            'costo_delivery' => $datos['costo_delivery'],
+        ]);
+
+        $configuracion->save();
+
+        return redirect()
+            ->route('admin.configuracion-pedidos.index')
+            ->with('success', 'La configuración de pedidos se guardó correctamente.');
+    }
+}

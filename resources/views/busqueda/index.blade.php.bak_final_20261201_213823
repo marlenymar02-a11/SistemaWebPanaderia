@@ -1,0 +1,297 @@
+
+cd E:\panaderia
+
+$ruta = "resources\views\busqueda\index.blade.php"
+
+Copy-Item $ruta "$ruta.bak_diseno_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
+
+$contenido = @'
+@extends('adminlte::page')
+
+@section('title', 'Búsqueda general')
+
+@section('content_header')
+<div class="d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+        <h1 class="marisol-titulo">
+            <i class="fas fa-search mr-2"></i>Búsqueda general
+        </h1>
+        <p class="marisol-subtitulo mb-0">
+            Encuentra rápidamente productos, insumos, clientes y registros de todos los módulos.
+        </p>
+    </div>
+</div>
+@stop
+
+@section('content')
+
+{{-- BUSCADOR --}}
+<form method="GET"
+      action="{{ route('busqueda.global') }}"
+      class="marisol-buscador mb-4">
+
+    <div class="d-flex flex-wrap align-items-center">
+        <div class="flex-grow-1 mr-md-2 mb-2 mb-md-0" style="min-width:220px">
+            <input
+                type="search"
+                name="q"
+                value="{{ $termino }}"
+                class="form-control"
+                placeholder="Buscar por nombre, código, documento..."
+                autocomplete="off"
+                maxlength="100"
+                autofocus
+            >
+        </div>
+
+        <button type="submit"
+                class="btn btn-secondary btn-marisol-buscar mr-2 mb-2 mb-md-0">
+            <i class="fas fa-search mr-1"></i>Buscar
+        </button>
+
+        @if($termino !== '')
+            <a href="{{ route('busqueda.global') }}"
+               class="btn btn-outline-secondary mb-2 mb-md-0">
+                <i class="fas fa-eraser mr-1"></i>Limpiar
+            </a>
+        @endif
+    </div>
+</form>
+
+{{-- RESULTADOS --}}
+<div class="card marisol-card marisol-card-primary">
+
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+        <h3 class="card-title">
+            <i class="fas fa-list mr-2"></i>Resultados de búsqueda
+        </h3>
+
+        @if($termino !== '')
+            <span class="marisol-badge-principal mt-2 mt-md-0">
+                {{ collect($grupos)->sum(fn($grupo) => count($grupo['elementos'])) }}
+                resultados
+            </span>
+        @endif
+    </div>
+
+    <div class="card-body">
+
+        @if($termino === '')
+
+            <div class="marisol-vacio py-5 text-center">
+                <i class="fas fa-search fa-3x mb-3 d-block"></i>
+                <h5>Busca en todo el sistema</h5>
+                <p class="mb-0">
+                    Escribe un nombre, código, documento o dato para encontrar registros.
+                </p>
+            </div>
+
+        @elseif(count($grupos) === 0)
+
+            <div class="marisol-vacio py-5 text-center">
+                <i class="fas fa-folder-open fa-3x mb-3 d-block"></i>
+                <h5>No se encontraron resultados</h5>
+                <p class="mb-0">
+                    No hay coincidencias para
+                    <strong>{{ $termino }}</strong>
+                    en los módulos disponibles.
+                </p>
+            </div>
+
+        @else
+
+            <div class="mb-4 busqueda-resumen">
+                <span class="text-muted">Resultados para:</span>
+                <strong>{{ $termino }}</strong>
+            </div>
+
+            @foreach($grupos as $grupo)
+                <section class="busqueda-grupo mb-4">
+
+                    <div class="busqueda-grupo-titulo d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-folder-open mr-2"></i>
+                            {{ $grupo['titulo'] }}
+                        </h5>
+
+                        <span class="busqueda-contador">
+                            {{ count($grupo['elementos']) }}
+                        </span>
+                    </div>
+
+                    <div class="list-group busqueda-lista">
+                        @foreach($grupo['elementos'] as $elemento)
+                            <a href="{{ $elemento['url'] }}"
+                               class="list-group-item list-group-item-action busqueda-item">
+
+                                <div class="d-flex align-items-center">
+                                    <div class="busqueda-icono">
+                                        <i class="fas fa-file-alt"></i>
+                                    </div>
+
+                                    <div class="flex-grow-1">
+                                        <div class="busqueda-nombre">
+                                            {{ $elemento['titulo'] }}
+                                        </div>
+
+                                        @if($elemento['detalle'])
+                                            <small class="text-muted">
+                                                {{ $elemento['detalle'] }}
+                                            </small>
+                                        @else
+                                            <small class="text-muted">
+                                                Sin información adicional
+                                            </small>
+                                        @endif
+                                    </div>
+
+                                    <i class="fas fa-chevron-right busqueda-flecha"></i>
+                                </div>
+
+                            </a>
+                        @endforeach
+                    </div>
+
+                </section>
+            @endforeach
+
+        @endif
+
+    </div>
+</div>
+
+@stop
+
+@section('adminlte_css')
+@parent
+
+<style>
+    .busqueda-resumen {
+        padding: 12px 15px;
+        background: #faf7f4;
+        border: 1px solid #eee5dd;
+        border-radius: 8px;
+    }
+
+    .busqueda-resumen strong {
+        color: #38291f;
+        margin-left: 5px;
+    }
+
+    .busqueda-grupo {
+        border: 1px solid #eee7e1;
+        border-radius: 10px;
+        overflow: visible;
+    }
+
+    .busqueda-grupo-titulo {
+        padding: 14px 17px;
+        background: #faf7f4;
+        border-bottom: 1px solid #eee7e1;
+    }
+
+    .busqueda-grupo-titulo h5 {
+        color: #38291f;
+        font-size: .98rem;
+        font-weight: 700;
+    }
+
+    .busqueda-grupo-titulo h5 i {
+        color: #c49a61;
+    }
+
+    .busqueda-contador {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 27px;
+        height: 27px;
+        padding: 0 8px;
+        color: #6b3e2e;
+        background: #f0e5da;
+        border-radius: 20px;
+        font-size: .8rem;
+        font-weight: 700;
+    }
+
+    .busqueda-lista {
+        border-radius: 0 0 10px 10px;
+    }
+
+    .busqueda-item {
+        padding: 13px 17px;
+        border: 0;
+        border-bottom: 1px solid #f0ece8;
+        color: #38291f;
+        transition: background .2s ease;
+    }
+
+    .busqueda-item:last-child {
+        border-bottom: 0;
+    }
+
+    .busqueda-item:hover {
+        background: #fcf9f6;
+        color: #6b3e2e;
+    }
+
+    .busqueda-icono {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 39px;
+        height: 39px;
+        margin-right: 13px;
+        flex-shrink: 0;
+        color: #9a7047;
+        background: #f5eee7;
+        border-radius: 9px;
+    }
+
+    .busqueda-nombre {
+        margin-bottom: 3px;
+        font-weight: 600;
+        color: #38291f;
+    }
+
+    .busqueda-flecha {
+        margin-left: 12px;
+        color: #b8aaa0;
+        font-size: .8rem;
+    }
+
+    .busqueda-item:hover .busqueda-flecha {
+        color: #c49a61;
+    }
+
+    .marisol-vacio {
+        color: #9b8b80;
+    }
+
+    .marisol-vacio h5 {
+        color: #38291f;
+        font-weight: 700;
+    }
+
+    @media (max-width: 575.98px) {
+        .busqueda-item {
+            padding: 12px;
+        }
+
+        .busqueda-grupo-titulo {
+            padding: 12px;
+        }
+    }
+</style>
+@stop
+'@
+
+[System.IO.File]::WriteAllText(
+    $ruta,
+    $contenido,
+    (New-Object System.Text.UTF8Encoding($false))
+)
+
+Write-Host "`nDiseño de búsqueda general actualizado." -ForegroundColor Green
+
+php artisan view:clear

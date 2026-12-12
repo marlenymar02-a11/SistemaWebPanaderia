@@ -1,0 +1,279 @@
+@extends('adminlte::page')
+
+@section('title', 'Contacto y redes sociales')
+
+@section('content_header')
+    <h1>
+        <i class="fas fa-address-book text-primary mr-2"></i>
+        Contacto y redes sociales
+    </h1>
+@stop
+
+@section('content')
+
+@if(session('success'))
+    <div class="alert alert-success">
+        <i class="fas fa-check-circle mr-1"></i>
+        {{ session('success') }}
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="alert alert-danger">
+        <strong>Revisa los siguientes datos:</strong>
+        <ul class="mb-0 mt-2">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+<div class="card card-outline card-primary">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-store mr-1"></i>
+            Información pública de la panadería
+        </h3>
+    </div>
+
+    <form method="POST" action="{{ route('admin.contacto.update') }}">
+        @csrf
+        @method('PUT')
+
+        <div class="card-body">
+
+            <div class="alert alert-info">
+                Los datos que registres aquí aparecerán en la sección
+                Contacto del catálogo público. Puedes activar o desactivar
+                cada medio de contacto independientemente.
+            </div>
+
+            <h5 class="text-primary mb-3">
+                <i class="fab fa-whatsapp mr-1"></i>
+                WhatsApp
+            </h5>
+
+            <div class="form-group">
+                <label for="whatsapp">Número de WhatsApp</label>
+                <input
+                    type="text"
+                    name="whatsapp"
+                    id="whatsapp"
+                    class="form-control"
+                    value="{{ old('whatsapp', $configuracion->whatsapp) }}"
+                    maxlength="30"
+                    placeholder="Ejemplo: 51987654321">
+                <small class="form-text text-muted">
+                    Incluye el código del país. Para Perú, comienza con 51.
+                    No escribas el signo + ni espacios.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="mensaje_whatsapp">Mensaje inicial de WhatsApp</label>
+                <textarea
+                    name="mensaje_whatsapp"
+                    id="mensaje_whatsapp"
+                    class="form-control"
+                    rows="2"
+                    maxlength="500"
+                    placeholder="Hola, quisiera más información.">{{ old('mensaje_whatsapp', $configuracion->mensaje_whatsapp) }}</textarea>
+                <small class="form-text text-muted">
+                    Mensaje que aparecerá preparado cuando el cliente abra WhatsApp.
+                </small>
+            </div>
+
+            <div class="custom-control custom-switch mb-4">
+                <input
+                    type="checkbox"
+                    class="custom-control-input"
+                    id="whatsapp_activo"
+                    name="whatsapp_activo"
+                    value="1"
+                    {{ old('whatsapp_activo', $configuracion->whatsapp_activo) ? 'checked' : '' }}>
+                <label class="custom-control-label font-weight-bold" for="whatsapp_activo">
+                    Mostrar WhatsApp en el catálogo
+                </label>
+            </div>
+
+            <hr>
+
+            <h5 class="text-primary mb-3">
+                <i class="fas fa-phone mr-1"></i>
+                Teléfono
+            </h5>
+
+            <div class="form-group">
+                <label for="telefono">Número telefónico</label>
+                <input
+                    type="text"
+                    name="telefono"
+                    id="telefono"
+                    class="form-control"
+                    value="{{ old('telefono', $configuracion->telefono) }}"
+                    maxlength="30"
+                    placeholder="Ingresa el número de teléfono">
+            </div>
+
+            <div class="custom-control custom-switch mb-4">
+                <input
+                    type="checkbox"
+                    class="custom-control-input"
+                    id="telefono_activo"
+                    name="telefono_activo"
+                    value="1"
+                    {{ old('telefono_activo', $configuracion->telefono_activo) ? 'checked' : '' }}>
+                <label class="custom-control-label font-weight-bold" for="telefono_activo">
+                    Mostrar teléfono en el catálogo
+                </label>
+            </div>
+
+            <hr>
+
+            <h5 class="text-primary mb-3">
+                <i class="fas fa-share-alt mr-1"></i>
+                Redes sociales
+            </h5>
+
+            @php
+                $redes = [
+                    'facebook' => ['Facebook', 'facebook_url', 'facebook_activo', 'fab fa-facebook'],
+                    'instagram' => ['Instagram', 'instagram_url', 'instagram_activo', 'fab fa-instagram'],
+                    'tiktok' => ['TikTok', 'tiktok_url', 'tiktok_activo', 'fab fa-tiktok'],
+                    'youtube' => ['YouTube', 'youtube_url', 'youtube_activo', 'fab fa-youtube'],
+                ];
+            @endphp
+
+            @foreach($redes as $clave => $red)
+                <div class="border rounded p-3 mb-3">
+                    <h6 class="font-weight-bold">
+                        <i class="{{ $red[3] }} mr-1"></i>
+                        {{ $red[0] }}
+                    </h6>
+
+                    <div class="form-group mb-2">
+                        <label for="{{ $red[1] }}">Enlace de {{ $red[0] }}</label>
+                        <input
+                            type="url"
+                            name="{{ $red[1] }}"
+                            id="{{ $red[1] }}"
+                            class="form-control"
+                            value="{{ old($red[1], $configuracion->{$red[1]}) }}"
+                            maxlength="255"
+                            placeholder="https://...">
+                    </div>
+
+                    <div class="custom-control custom-switch">
+                        <input
+                            type="checkbox"
+                            class="custom-control-input"
+                            id="{{ $red[2] }}"
+                            name="{{ $red[2] }}"
+                            value="1"
+                            {{ old($red[2], $configuracion->{$red[2]}) ? 'checked' : '' }}>
+                        <label class="custom-control-label" for="{{ $red[2] }}">
+                            Mostrar {{ $red[0] }} en el catálogo
+                        </label>
+                    </div>
+                </div>
+            @endforeach
+
+            <div class="alert alert-secondary mb-0">
+                <i class="fas fa-lightbulb mr-1"></i>
+                Si un campo está vacío o su opción está desactivada,
+                ese medio no se mostrará al público.
+            </div>
+
+        </div>
+
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save mr-1"></i>
+                Guardar contacto y redes sociales
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // VALIDACION AUTOMATICA DE CONTACTO
+
+    const reglas = [
+        {
+            campo: 'whatsapp',
+            casilla: 'whatsapp_activo',
+            validar: valor => /^[0-9]{8,15}$/.test(valor.trim())
+        },
+        {
+            campo: 'telefono',
+            casilla: 'telefono_activo',
+            validar: valor => /^[0-9]{8,15}$/.test(valor.trim())
+        },
+        {
+            campo: 'facebook_url',
+            casilla: 'facebook_activo',
+            validar: validarUrl
+        },
+        {
+            campo: 'instagram_url',
+            casilla: 'instagram_activo',
+            validar: validarUrl
+        },
+        {
+            campo: 'tiktok_url',
+            casilla: 'tiktok_activo',
+            validar: validarUrl
+        },
+        {
+            campo: 'youtube_url',
+            casilla: 'youtube_activo',
+            validar: validarUrl
+        }
+    ];
+
+    function validarUrl(valor) {
+        const texto = valor.trim();
+
+        if (!texto) return false;
+
+        try {
+            const url = new URL(texto);
+            return ['http:', 'https:'].includes(url.protocol);
+        } catch (error) {
+            return false;
+        }
+    }
+
+    reglas.forEach(function (regla) {
+        const campo = document.getElementById(regla.campo);
+        const casilla = document.getElementById(regla.casilla);
+
+        if (!campo || !casilla) return;
+
+        function actualizarEstado() {
+            const valido = regla.validar(campo.value);
+
+            casilla.disabled = !valido;
+
+            if (!valido) {
+                casilla.checked = false;
+            }
+
+            const contenedor = casilla.closest('.custom-control');
+
+            if (contenedor) {
+                contenedor.style.opacity = valido ? '1' : '0.55';
+            }
+        }
+
+        campo.addEventListener('input', actualizarEstado);
+        campo.addEventListener('change', actualizarEstado);
+
+        // Comprobar también los datos cargados al abrir el formulario.
+        actualizarEstado();
+    });
+});
+</script>
+@stop

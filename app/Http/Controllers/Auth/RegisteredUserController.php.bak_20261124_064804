@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+
+class RegisteredUserController extends Controller
+{
+    /**
+     * Mostrar formulario de registro.
+     */
+    public function create()
+    {
+        return view('vendor.adminlte.auth.register');
+    }
+
+    /**
+     * Registrar una nueva cuenta de cliente.
+     */
+    public function store(Request $request)
+    {
+        $datos = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+            ],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                'unique:users,email',
+            ],
+            'celular' => [
+                'nullable',
+                'string',
+                'max:20',
+            ],
+            'direccion' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'password' => [
+                'required',
+                'confirmed',
+                Password::min(8),
+            ],
+        ], [
+            'name.required' => 'Ingresa tu nombre completo.',
+            'name.max' => 'El nombre no debe superar los 100 caracteres.',
+            'email.required' => 'Ingresa tu correo electrónico.',
+            'email.email' => 'Ingresa un correo electrónico válido.',
+            'email.unique' => 'Este correo ya está registrado.',
+            'celular.max' => 'El celular no debe superar los 20 caracteres.',
+            'direccion.max' => 'La dirección no debe superar los 255 caracteres.',
+            'password.required' => 'Ingresa una contraseña.',
+            'password.confirmed' => 'Las contraseñas no coinciden.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
+        ]);
+
+        $usuario = DB::transaction(function () use ($datos) {
+            $usuario = User::create([
+                'name' => $datos['name'],
+                'email' => $datos['email'],
+                'password' => $datos['password'],
+            ]);
+
+            $usuario->assignRole('cliente');
+
+            $usuario->cliente()->create([
+                'celular' => $datos['celular'] ?? null,
+                'direccion' => $datos['direccion'] ?? null,
+            ]);
+
+            return $usuario;
+        });
+
+        Auth::login($usuario);
+
+        $request->session()->regenerate();
+
+        return redirect('/catalogo')->with(
+            'success',
+            '¡Tu cuenta fue creada correctamente! Bienvenido a Panadería Marisol.'
+        );
+    }
+}
+

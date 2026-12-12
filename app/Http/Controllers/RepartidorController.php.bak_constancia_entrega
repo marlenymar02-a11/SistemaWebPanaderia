@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Pedido;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class RepartidorController extends Controller
+{
+    /**
+     * Mostrar únicamente los pedidos asignados al repartidor autenticado.
+     */
+    public function index(Request $request)
+    {
+        $pedidos = Pedido::with('detalles')
+            ->where('repartidor_id', $request->user()->id)
+            ->where('tipo_entrega', 'delivery')
+            ->where('estado_pedido', 'confirmado')
+            ->orderBy('fecha_entrega')
+            ->orderBy('hora_entrega_acordada')
+            ->orderBy('hora_entrega_solicitada')
+            ->get();
+
+        return view('repartidor.pedidos.index', compact('pedidos'));
+    }
+
+    /**
+     * Mostrar el detalle de un pedido propio.
+     */
+    public function show(Request $request, Pedido $pedido)
+    {
+        abort_unless(
+            (int) $pedido->repartidor_id === (int) $request->user()->id
+            && $pedido->tipo_entrega === 'delivery'
+            && $pedido->estado_pedido === 'confirmado',
+            404
+        );
+
+        $pedido->load('detalles');
+
+        return view('repartidor.pedidos.show', compact('pedido'));
+    }
+
+    /**
+     * Actualizar el estado de entrega.
+     * El repartidor solo puede iniciar y finalizar su entrega.
+     */
+    public function actualizarEstado(Request $request, Pedido $pedido)
+    {
+        $datos = $request->validate([
+            'estado_entrega' => [
+                'required',
+                'in:en_camino,entregado',
+            ],
+        ]);
+
+        $resultado = DB::transaction(function () use ($request, $pedido, $datos) {
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                (int) $pedidoBloqueado->repartidor_id !== (int) $request->user()->id
+                || $pedidoBloqueado->tipo_entrega !== 'delivery'
+                || $pedidoBloqueado->estado_pedido !== 'confirmado'
+            ) {
+                return 'No tienes autorización para modificar este pedido.';
+            }
+
+            $actual = $pedidoBloqueado->estado_entrega;
+            $nuevo = $datos['estado_entrega'];
+
+            $transiciones = [
+                'listo_despacho' => 'en_camino',
+                'en_camino' => 'entregado',
+            ];
+
+            if (($transiciones[$actual] ?? null) !== $nuevo) {
+                return 'El cambio de estado solicitado no está permitido.';
+            }
+
+            $pedidoBloqueado->estado_entrega = $nuevo;
+            $pedidoBloqueado->save();
+
+            return null;
+        });
+
+        if ($resultado !== null) {
+            return back()->with('error', $resultado);
+        }
+
+        return redirect()
+            ->route('repartidor.pedidos.show', $pedido)
+            ->with(
+                'success',
+                $datos['estado_entrega'] === 'en_camino'
+                    ? 'La entrega se marcó como en camino.'
+                    : 'El pedido se marcó como entregado correctamente.'
+            );
+    }
+}

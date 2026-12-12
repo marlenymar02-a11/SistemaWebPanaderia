@@ -1,0 +1,280 @@
+/* =====================================================
+   PANADERIA - DISENO GLOBAL DEL SISTEMA
+   ===================================================== */
+
+:root {
+    --pan-color: #6B3E2E;
+    --pan-color-dark: #4B2B20;
+    --pan-gold: #D99A45;
+    --pan-gold-light: #F8EBD9;
+    --pan-background: #F7F5F2;
+    --pan-surface: #FFFFFF;
+    --pan-text: #40352F;
+    --pan-muted: #82766E;
+    --pan-border: #E8E1DA;
+    --pan-success: #198754;
+    --pan-danger: #DC3545;
+    --pan-radius: 10px;
+    --pan-shadow: 0 2px 12px rgba(65, 45, 32, .055);
+}
+
+body {
+    background: var(--pan-background);
+    color: var(--pan-text);
+    font-size: 14px;
+}
+
+.content-wrapper {
+    background: var(--pan-background);
+}
+
+.content {
+    padding-bottom: 24px;
+}
+
+.content-header {
+    padding: 20px 20px 12px;
+}
+
+.content-header h1,
+.marisol-titulo {
+    color: var(--pan-color-dark);
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -.35px;
+}
+
+.marisol-subtitulo {
+    color: var(--pan-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.card {
+    background: var(--pan-surface);
+    border: 1px solid var(--pan-border);
+    border-radius: var(--pan-radius);
+    box-shadow: var(--pan-shadow);
+    margin-bottom: 22px;
+}
+
+.card-header {
+    background: #FFFFFF;
+    border-bottom: 1px solid var(--pan-border);
+    padding: 15px 18px;
+}
+
+.card-header .card-title {
+    color: var(--pan-color-dark);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.card-body {
+    padding: 20px;
+}
+
+.card-footer {
+    background: #FFFFFF;
+    border-top: 1px solid var(--pan-border);
+    padding: 13px 18px;
+}
+
+.card[class*="card-outline"] {
+    border-top-width: 3px;
+}
+
+.btn {
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 13px;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.btn i {
+    margin-right: 3px;
+}
+
+.btn-panaderia,
+.btn-marisol-dorado {
+    background: var(--pan-gold);
+    border-color: var(--pan-gold);
+    color: #FFFFFF;
+}
+
+.btn-panaderia:hover,
+.btn-marisol-dorado:hover {
+    background: #BD7D2E;
+    border-color: #BD7D2E;
+    color: #FFFFFF;
+}
+
+.btn-secondary {
+    background: #746B65;
+    border-color: #746B65;
+}
+
+.btn-success {
+    background: var(--pan-success);
+    border-color: var(--pan-success);
+}
+
+.form-control,
+.form-select,
+.custom-select {
+    border: 1px solid #DED6CE;
+    border-radius: 7px;
+    color: var(--pan-text);
+    font-size: 13px;
+    min-height: 38px;
+}
+
+textarea.form-control {
+    min-height: 90px;
+}
+
+.form-control:focus,
+.form-select:focus,
+.custom-select:focus {
+    border-color: var(--pan-gold);
+    box-shadow: 0 0 0 .2rem rgba(217, 154, 69, .14);
+}
+
+.form-label,
+label {
+    color: #51443C;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.input-group-text {
+    background: #F7F2EA;
+    border-color: #DED6CE;
+    color: var(--pan-muted);
+}
+
+.form-text,
+.text-muted {
+    color: var(--pan-muted) !important;
+}
+
+.table-responsive {
+    border-radius: 0 0 var(--pan-radius) var(--pan-radius);
+}
+
+.table {
+    color: var(--pan-text);
+    font-size: 13px;
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background: #F7F4F0;
+    border-bottom: 1px solid var(--pan-border);
+    border-top: 0;
+    color: #68584E;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .35px;
+    padding: 13px 12px;
+    text-transform: uppercase;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.table tbody td {
+    border-top: 1px solid #F0ECE7;
+    padding: 12px;
+    vertical-align: middle;
+}
+
+.table-striped tbody tr:nth-of-type(odd) {
+    background: #FCFBF9;
+}
+
+.table-hover tbody tr:hover {
+    background: #FAF3E9;
+}
+
+.table .btn {
+    margin: 2px;
+}
+
+.badge {
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 9px;
+}
+
+.pagination {
+    gap: 3px;
+    margin-bottom: 0;
+}
+
+.page-link {
+    border: 1px solid var(--pan-border);
+    border-radius: 6px;
+    color: var(--pan-color);
+    font-size: 12px;
+    margin: 0 1px;
+}
+
+.page-item.active .page-link {
+    background: var(--pan-color);
+    border-color: var(--pan-color);
+}
+
+.alert {
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.modal-content {
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, .13);
+}
+
+.modal-header {
+    border-bottom: 1px solid var(--pan-border);
+}
+
+.modal-footer {
+    border-top: 1px solid var(--pan-border);
+}
+
+.mar-is-hidden {
+    display: none !important;
+}
+
+@media (max-width: 768px) {
+    .content-header {
+        padding: 15px 12px 10px;
+    }
+
+    .content-header h1,
+    .marisol-titulo {
+        font-size: 21px;
+    }
+
+    .content {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .card-body {
+        padding: 14px;
+    }
+
+    .card-header {
+        padding: 13px 14px;
+    }
+
+    .table thead th,
+    .table tbody td {
+        padding: 10px 9px;
+    }
+}

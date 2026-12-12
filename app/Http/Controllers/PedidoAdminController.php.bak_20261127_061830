@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Pedido;
+use App\Models\PagoPedido;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class PedidoAdminController extends Controller
+{
+    public function index()
+    {
+        $pedidos = Pedido::with('pagos')
+            ->latest()
+            ->paginate(15);
+
+        return view('pedidos.index', compact('pedidos'));
+    }
+
+    public function show(Pedido $pedido)
+    {
+        $pedido->load(['detalles', 'pagos.medioPago']);
+
+        return view('pedidos.show', compact('pedido'));
+    }
+
+    public function comprobante(Pedido $pedido)
+    {
+        $pago = $pedido->pagos()
+            ->whereNotNull('comprobante_archivo')
+            ->latest()
+            ->first();
+
+        abort_unless($pago, 404);
+        abort_unless(
+            Storage::disk('local')->exists($pago->comprobante_archivo),
+            404
+        );
+
+        return Storage::disk('local')->response(
+            $pago->comprobante_archivo
+        );
+    }
+
+    public function confirmar(Pedido $pedido)
+    {
+        abort_unless($pedido->modalidad_pago === 'Yape', 422);
+
+        $pagoPendiente = $pedido->pagos()
+            ->where('tipo_pago', 'Yape')
+            ->where('estado', 'pendiente')
+            ->whereNotNull('comprobante_archivo')
+            ->latest()
+            ->first();
+
+        if (!$pagoPendiente) {
+            return back()->with(
+                'error',
+                'No hay un comprobante de Yape pendiente para confirmar.'
+            );
+        }
+
+        if (!Storage::disk('local')->exists($pagoPendiente->comprobante_archivo)) {
+            return back()->with(
+                'error',
+                'No se encuentra el archivo del comprobante.'
+            );
+        }
+
+        DB::transaction(function () use ($pedido, $pagoPendiente) {
+            $pago = PagoPedido::whereKey($pagoPendiente->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($pago->estado !== 'pendiente') {
+                abort(422, 'Este pago ya fue revisado.');
+            }
+
+            $pago->update([
+                'estado' => 'confirmado',
+                'pagado_en' => now(),
+            ]);
+
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $pedidoBloqueado->update([
+                'estado_pago' => 'pagado',
+                'monto_pagado' => $pedidoBloqueado->total,
+                'saldo_pendiente' => 0,
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with('success', 'Pago confirmado. El pedido sigue pendiente de preparación o entrega.');
+    }
+
+    public function rechazar(Request $request, Pedido $pedido)
+    {
+        $datos = $request->validate([
+            'observacion' => ['required', 'string', 'max:1000'],
+        ]);
+
+        abort_unless($pedido->modalidad_pago === 'Yape', 422);
+
+        $pago = $pedido->pagos()
+            ->where('tipo_pago', 'Yape')
+            ->where('estado', 'pendiente')
+            ->latest()
+            ->first();
+
+        if (!$pago) {
+            return back()->with(
+                'error',
+                'No hay un pago de Yape pendiente para rechazar.'
+            );
+        }
+
+        DB::transaction(function () use ($pedido, $pago, $datos) {
+            $pagoBloqueado = PagoPedido::whereKey($pago->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($pagoBloqueado->estado !== 'pendiente') {
+                abort(422, 'Este pago ya fue revisado.');
+            }
+
+            $pagoBloqueado->update([
+                'estado' => 'rechazado',
+                'observacion' => $datos['observacion'],
+            ]);
+
+            $pedidoBloqueado = Pedido::whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $pedidoBloqueado->update([
+                'estado_pago' => 'rechazado',
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.pedidos.show', $pedido)
+            ->with('success', 'El pago fue marcado como rechazado.');
+    }
+}

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @page {
+            margin: 35px 38px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: DejaVu Sans, sans-serif;
+            color: #493426;
+            font-size: 10px;
+            line-height: 1.5;
+        }
+
+        .cabecera {
+            width: 100%;
+            border-bottom: 3px solid #c49a61;
+            padding-bottom: 17px;
+            margin-bottom: 20px;
+        }
+
+        .cabecera-tabla {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .cabecera-tabla td {
+            border: none;
+            padding: 0;
+            vertical-align: middle;
+        }
+
+        .logo {
+            width: 85px;
+            height: 85px;
+        }
+
+        .marca {
+            color: #38291f;
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+
+        .subtitulo {
+            color: #806e5e;
+            font-size: 10px;
+        }
+
+        .titulo-documento {
+            color: #a17a46;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: right;
+        }
+
+        .codigo {
+            color: #68432f;
+            font-size: 15px;
+            font-weight: bold;
+            text-align: right;
+            margin-top: 7px;
+        }
+
+        .fecha-cabecera {
+            color: #806e5e;
+            font-size: 9px;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .estado-box {
+            width: 100%;
+            margin: 15px 0 20px;
+            padding: 12px 15px;
+            background: #f8f3e9;
+            border: 1px solid #e8d7b8;
+        }
+
+        .estado-titulo {
+            color: #806e5e;
+            font-size: 9px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .estado-valor {
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 3px;
+        }
+
+        .estado-entregado {
+            color: #287344;
+        }
+
+        .estado-camino {
+            color: #986b20;
+        }
+
+        .estado-pendiente {
+            color: #765039;
+        }
+
+        .seccion-titulo {
+            color: #70452f;
+            font-size: 11px;
+            font-weight: bold;
+            padding-bottom: 6px;
+            margin-top: 19px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #d9c5a7;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .datos td {
+            width: 50%;
+            padding: 6px 8px;
+            border-bottom: 1px solid #f0e8dc;
+            vertical-align: top;
+        }
+
+        .etiqueta {
+            color: #806e5e;
+            font-size: 9px;
+        }
+
+        .valor {
+            color: #493426;
+            font-weight: bold;
+        }
+
+        .productos {
+            margin-top: 9px;
+        }
+
+        .productos th {
+            background: #f1e6d6;
+            color: #68432f;
+            font-weight: bold;
+            padding: 9px 7px;
+            text-align: left;
+            border-bottom: 2px solid #c49a61;
+        }
+
+        .productos td {
+            padding: 9px 7px;
+            border-bottom: 1px solid #eadfce;
+            vertical-align: top;
+        }
+
+        .derecha {
+            text-align: right !important;
+        }
+
+        .totales {
+            width: 55%;
+            margin-left: auto;
+            margin-top: 13px;
+        }
+
+        .totales td {
+            padding: 5px 7px;
+            border-bottom: 1px solid #f0e8dc;
+        }
+
+        .total-final td {
+            background: #f3e8d8;
+            color: #68432f;
+            font-size: 13px;
+            font-weight: bold;
+            padding: 10px 7px;
+            border-top: 2px solid #c49a61;
+        }
+
+        .estado-pedido-tabla td {
+            padding: 7px 8px;
+            border-bottom: 1px solid #f0e8dc;
+        }
+
+        .nota {
+            margin-top: 27px;
+            padding-top: 12px;
+            border-top: 2px solid #c49a61;
+            text-align: center;
+            color: #806e5e;
+            font-size: 8px;
+            line-height: 1.7;
+        }
+
+        .gracias {
+            color: #70452f;
+            font-size: 11px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+
+@php
+    $estadoEntrega = $pedido->estado_entrega ?? 'pendiente_preparacion';
+
+    if ($estadoEntrega === 'entregado') {
+        $textoEntrega = '✓ ENTREGADO';
+        $claseEntrega = 'estado-entregado';
+    } elseif ($estadoEntrega === 'en_camino') {
+        $textoEntrega = 'EN CAMINO';
+        $claseEntrega = 'estado-camino';
+    } elseif ($estadoEntrega === 'listo_despacho') {
+        $textoEntrega = $pedido->tipo_entrega === 'delivery'
+            ? 'PEDIDO PREPARADO'
+            : 'LISTO PARA RECOGER';
+        $claseEntrega = 'estado-pendiente';
+    } elseif (($pedido->estado_pedido ?? '') === 'pendiente') {
+        $textoEntrega = 'ESPERANDO CONFIRMACIÓN';
+        $claseEntrega = 'estado-pendiente';
+    } else {
+        $textoEntrega = 'EN PREPARACIÓN';
+        $claseEntrega = 'estado-pendiente';
+    }
+@endphp
+
+<div class="cabecera">
+    <table class="cabecera-tabla">
+        <tr>
+            <td style="width: 95px;">
+                <img
+                    class="logo"
+                    src="{{ public_path('images/logo-panaderia.png') }}"
+                    alt="Logo Panadería Marisol"
+                >
+            </td>
+            <td>
+                <div class="marca">PANADERÍA MARISOL</div>
+                <div class="subtitulo">Calidad y sabor en cada pedido</div>
+                <div class="subtitulo">Comprobante informativo de pedido</div>
+            </td>
+            <td style="width: 175px;">
+                <div class="titulo-documento">COMPROBANTE</div>
+                <div class="codigo">{{ $pedido->codigo }}</div>
+                <div class="fecha-cabecera">
+                    {{ $pedido->created_at?->format('d/m/Y') ?? '—' }}
+                </div>
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div class="estado-box">
+    <div class="estado-titulo">Estado de entrega</div>
+    <div class="estado-valor {{ $claseEntrega }}">
+        {{ $textoEntrega }}
+    </div>
+</div>
+
+<div class="seccion-titulo">DATOS DEL CLIENTE</div>
+
+<table class="datos">
+    <tr>
+        <td>
+            <div class="etiqueta">Cliente</div>
+            <div class="valor">{{ $pedido->cliente_nombre }}</div>
+        </td>
+        <td>
+            <div class="etiqueta">Celular</div>
+            <div class="valor">{{ $pedido->cliente_celular }}</div>
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <div class="etiqueta">Fecha del pedido</div>
+            <div class="valor">
+                {{ $pedido->created_at?->format('d/m/Y H:i') ?? '—' }}
+            </div>
+        </td>
+        <td>
+            <div class="etiqueta">Fecha de entrega</div>
+            <div class="valor">
+                {{ $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por coordinar' }}
+            </div>
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <div class="etiqueta">Tipo de entrega</div>
+            <div class="valor">
+                {{ $pedido->tipo_entrega === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}
+            </div>
+        </td>
+        <td>
+            <div class="etiqueta">Medio de pago</div>
+            <div class="valor">{{ $pedido->modalidad_pago }}</div>
+        </td>
+    </tr>
+</table>
+
+@if($pedido->tipo_entrega === 'delivery' && $pedido->direccion_entrega)
+    <div class="seccion-titulo">DIRECCIÓN DE ENTREGA</div>
+    <p>{{ $pedido->direccion_entrega }}</p>
+@endif
+
+<div class="seccion-titulo">DETALLE DE PRODUCTOS</div>
+
+<table class="productos">
+    <thead>
+        <tr>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th class="derecha">P. unitario</th>
+            <th class="derecha">Subtotal</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach($pedido->detalles as $detalle)
+            <tr>
+                <td>{{ $detalle->producto_nombre }}</td>
+                <td>{{ $detalle->cantidad }} {{ $detalle->unidad_medida }}</td>
+                <td class="derecha">
+                    S/ {{ number_format((float) $detalle->precio_unitario, 2) }}
+                </td>
+                <td class="derecha">
+                    S/ {{ number_format((float) $detalle->subtotal, 2) }}
+                </td>
+            </tr>
+        @endforeach
+    </tbody>
+</table>
+
+<table class="totales">
+    <tr>
+        <td>Subtotal</td>
+        <td class="derecha">
+            S/ {{ number_format((float) $pedido->subtotal, 2) }}
+        </td>
+    </tr>
+    <tr>
+        <td>Costo de entrega</td>
+        <td class="derecha">
+            S/ {{ number_format((float) $pedido->costo_entrega, 2) }}
+        </td>
+    </tr>
+    <tr class="total-final">
+        <td>TOTAL</td>
+        <td class="derecha">
+            S/ {{ number_format((float) $pedido->total, 2) }}
+        </td>
+    </tr>
+    <tr>
+        <td>Monto pagado</td>
+        <td class="derecha">
+            S/ {{ number_format((float) $pedido->monto_pagado, 2) }}
+        </td>
+    </tr>
+    <tr>
+        <td>Saldo pendiente</td>
+        <td class="derecha">
+            S/ {{ number_format((float) $pedido->saldo_pendiente, 2) }}
+        </td>
+    </tr>
+</table>
+
+<div class="seccion-titulo">ESTADO DEL PEDIDO Y PAGO</div>
+
+<table class="estado-pedido-tabla">
+    <tr>
+        <td><strong>Estado del pedido</strong></td>
+        <td>{{ ucfirst($pedido->estado_pedido) }}</td>
+    </tr>
+    <tr>
+        <td><strong>Estado del pago</strong></td>
+        <td>{{ ucfirst($pedido->estado_pago) }}</td>
+    </tr>
+</table>
+
+@if($pedido->observaciones)
+    <div class="seccion-titulo">OBSERVACIONES</div>
+    <p>{{ $pedido->observaciones }}</p>
+@endif
+
+<div class="seccion-titulo">REGISTRO DE PAGOS</div>
+
+<table class="productos">
+    <thead>
+        <tr>
+            <th>Medio</th>
+            <th>Fecha</th>
+            <th>Estado</th>
+            <th class="derecha">Monto</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($pedido->pagos as $pago)
+            <tr>
+                <td>{{ $pago->medioPago?->nombre ?? $pago->tipo_pago }}</td>
+                <td>{{ $pago->pagado_en?->format('d/m/Y H:i') ?? '—' }}</td>
+                <td>{{ ucfirst($pago->estado) }}</td>
+                <td class="derecha">
+                    S/ {{ number_format((float) $pago->monto, 2) }}
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="4">No hay pagos registrados.</td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
+
+<div class="nota">
+    <div class="gracias">¡Gracias por elegir Panadería Marisol!</div>
+    Elaboramos nuestros productos con dedicación para ti.<br>
+    Este documento es un comprobante informativo de pedido y pagos.<br>
+    No constituye una boleta ni factura electrónica de SUNAT.
+</div>
+
+</body>
+</html>
