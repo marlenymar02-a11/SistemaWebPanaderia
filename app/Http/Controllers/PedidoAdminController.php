@@ -15,6 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Services\CajaService;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Auth;
 
 class PedidoAdminController extends Controller
 {
@@ -46,10 +48,12 @@ class PedidoAdminController extends Controller
                 ->get();
 
             // Permitir que el administrador se asigne pedidos a su propia cuenta.
-            $usuarioActual = auth()->user();
+            /** @var User|null $usuarioActual */
+            $usuarioActual = Auth::user();
 
             if (
-                $usuarioActual->hasRole('administrador')
+                $usuarioActual instanceof User
+                && $usuarioActual->hasRole('administrador')
                 && $usuarioActual->activo
             ) {
                 $repartidores->push($usuarioActual);
@@ -211,8 +215,8 @@ public function comprobante(Pedido $pedido, PagoPedido $pago)
     abort_unless((int) $pago->pedido_id === (int) $pedido->id, 404);
     abort_unless($pago->comprobante_archivo, 404);
 
+    /** @var FilesystemAdapter $disco */
     $disco = Storage::disk('local');
-
     abort_unless(
         $disco->exists($pago->comprobante_archivo),
         404
@@ -231,29 +235,16 @@ public function comprobante(Pedido $pedido, PagoPedido $pago)
         ]);
     }
 
-    // Normalizar las imágenes para mejorar su compatibilidad
-    // con los navegadores.
+    // Entregar la imagen original sin modificarla.
     if (str_starts_with($mime, 'image/')) {
-        $contenido = $disco->get($pago->comprobante_archivo);
-        $imagen = @imagecreatefromstring($contenido);
-
-        abort_unless($imagen !== false, 422, 'No se pudo procesar el comprobante.');
-
-        ob_start();
-        $generado = imagejpeg($imagen, null, 90);
-        $jpeg = ob_get_clean();
-
-        imagedestroy($imagen);
-
-        abort_unless($generado && $jpeg !== false, 500);
-
-        return response($jpeg, 200, [
-            'Content-Type' => 'image/jpeg',
-            'Content-Disposition' => 'inline; filename="' . pathinfo($rutaArchivo, PATHINFO_FILENAME) . '.jpg"',
+        return response()->file($rutaArchivo, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="' . basename($rutaArchivo) . '"',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'no-store',
         ]);
     }
+
 
     return response()->file($rutaArchivo, [
         'Content-Type' => $mime,
@@ -329,7 +320,7 @@ public function comprobante(Pedido $pedido, PagoPedido $pago)
                 'caja_id' => $caja->id,
                 'venta_id' => null,
                 'pago_pedido_id' => $pagoBloqueado->id,
-                'usuario_id' => auth()->id(),
+                'usuario_id' => \Illuminate\Support\Facades\Auth::id(),
                 'tipo' => 'ingreso',
                 'concepto' => 'Pago de pedido ' . $pedidoBloqueado->codigo . ' - Yape',
                 'monto' => $pagoBloqueado->monto,
@@ -545,7 +536,7 @@ public function comprobante(Pedido $pedido, PagoPedido $pago)
                         'caja_id' => $caja->id,
                         'venta_id' => null,
                         'pago_pedido_id' => $pagoCreado->id,
-                        'usuario_id' => auth()->id(),
+                        'usuario_id' => \Illuminate\Support\Facades\Auth::id(),
                         'tipo' => 'ingreso',
                         'concepto' => 'Pago de pedido ' . $pedidoBloqueado->codigo . ' - Efectivo',
                         'monto' => $pagoCreado->monto,
@@ -633,7 +624,7 @@ public function comprobante(Pedido $pedido, PagoPedido $pago)
                     $repartidor->hasRole('repartidor')
                     || (
                         $repartidor->hasRole('administrador')
-                        && (int) $repartidor->id === (int) auth()->id()
+                        && (int) $repartidor->id === (int) \Illuminate\Support\Facades\Auth::id()
                     )
                 );
 
@@ -693,7 +684,7 @@ public function comprobante(Pedido $pedido, PagoPedido $pago)
             ],
         ]);
 
-        $usuarioId = auth()->id();
+        $usuarioId = \Illuminate\Support\Facades\Auth::id();
 
         $resultado = DB::transaction(function () use ($datos, $pedido, $usuarioId) {
             $pedidoBloqueado = Pedido::whereKey($pedido->id)

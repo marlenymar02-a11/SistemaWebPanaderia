@@ -966,8 +966,9 @@ class PedidoController extends Controller
             404
         );
 
-        return Storage::disk('local')->download(
-            $pago->comprobante_archivo
-        );
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('local');
+
+        return $disk->download($pago->comprobante_archivo);
     }
 }
