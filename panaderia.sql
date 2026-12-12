@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Generation Time: Dec 12, 2026 at 04:33 AM
+-- Generation Time: Dec 12, 2026 at 06:10 AM
 -- Server version: 8.4.7
 -- PHP Version: 8.2.29
 
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS `cajas` (
   KEY `cajas_usuario_apertura_id_foreign` (`usuario_apertura_id`),
   KEY `cajas_usuario_cierre_id_foreign` (`usuario_cierre_id`),
   KEY `cajas_estado_fecha_index` (`estado`,`fecha`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `cajas`
@@ -91,7 +91,8 @@ CREATE TABLE IF NOT EXISTS `cajas` (
 
 INSERT INTO `cajas` (`id`, `fecha`, `usuario_apertura_id`, `usuario_cierre_id`, `monto_apertura`, `monto_esperado`, `monto_cierre`, `diferencia`, `estado`, `abierta_en`, `cerrada_en`, `observaciones`, `created_at`, `updated_at`) VALUES
 (3, '2026-12-03', 1, NULL, 0.00, 2.00, NULL, NULL, 'abierta', '2026-12-03 12:41:29', NULL, NULL, '2026-12-03 12:41:29', '2026-12-03 15:25:30'),
-(4, '2026-12-11', 1, NULL, 100.00, 100.00, NULL, NULL, 'abierta', '2026-12-11 14:09:11', NULL, NULL, '2026-12-11 14:09:11', '2026-12-12 02:38:31');
+(4, '2026-12-11', 1, NULL, 100.00, 100.00, NULL, NULL, 'abierta', '2026-12-11 14:09:11', NULL, NULL, '2026-12-11 14:09:11', '2026-12-12 02:38:31'),
+(5, '2026-12-12', 1, NULL, 0.00, 0.00, NULL, NULL, 'abierta', '2026-12-12 05:49:56', NULL, NULL, '2026-12-12 05:49:56', '2026-12-12 05:49:56');
 
 -- --------------------------------------------------------
 
@@ -783,17 +784,20 @@ CREATE TABLE IF NOT EXISTS `notifications` (
 
 INSERT INTO `notifications` (`id`, `type`, `notifiable_type`, `notifiable_id`, `data`, `read_at`, `created_at`, `updated_at`) VALUES
 ('53fd4f2b-89d6-4661-ad62-2932b3010893', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo comprobante Yape\",\"mensaje\":\"El pedido PED-20261211-MHOB0T tiene un comprobante pendiente de verificaci\\u00f3n.\",\"pedido_id\":16,\"codigo\":\"PED-20261211-MHOB0T\",\"tipo\":\"comprobante\"}', NULL, '2026-12-12 02:43:22', '2026-12-12 02:43:22'),
+('626817ea-4d2e-4df2-ab68-e1420a9ae307', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo pedido registrado\",\"mensaje\":\"Se registr\\u00f3 el pedido PED-20261211-WTPNP6. Revisa sus detalles y el pago.\",\"pedido_id\":20,\"codigo\":\"PED-20261211-WTPNP6\",\"tipo\":\"pedido\"}', '2026-12-12 05:51:22', '2026-12-12 04:54:40', '2026-12-12 05:51:22'),
 ('76d588df-1d3d-4d06-b484-89bf8e0d565c', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo pedido registrado\",\"mensaje\":\"Se registr\\u00f3 el pedido PED-20261211-KF2ZEJ. Revisa sus detalles y el pago.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"pedido\"}', NULL, '2026-12-12 02:34:05', '2026-12-12 02:34:05'),
 ('7a57aa1e-8495-4ce9-8aa7-6b363aff6c83', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo comprobante Yape\",\"mensaje\":\"El pedido PED-20261211-IRDSI0 tiene un comprobante pendiente de verificaci\\u00f3n.\",\"pedido_id\":17,\"codigo\":\"PED-20261211-IRDSI0\",\"tipo\":\"comprobante\"}', '2026-12-12 02:45:14', '2026-12-12 02:43:58', '2026-12-12 02:45:14'),
 ('8ace9bc4-3b9b-467a-b3a3-7e6e2c0fd4b7', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo pedido registrado\",\"mensaje\":\"Se registr\\u00f3 el pedido PED-20261211-MHOB0T. Revisa sus detalles y el pago.\",\"pedido_id\":16,\"codigo\":\"PED-20261211-MHOB0T\",\"tipo\":\"pedido\"}', NULL, '2026-12-12 02:43:22', '2026-12-12 02:43:22'),
 ('a5916de1-8b57-43b1-9078-4723735422db', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo pedido registrado\",\"mensaje\":\"Se registr\\u00f3 el pedido PED-20261211-YK6BE7. Revisa sus detalles y el pago.\",\"pedido_id\":18,\"codigo\":\"PED-20261211-YK6BE7\",\"tipo\":\"pedido\"}', NULL, '2026-12-12 03:19:14', '2026-12-12 03:19:14'),
 ('abd9eb05-0f47-47b7-86a4-d6eb7b3a9f68', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo comprobante Yape\",\"mensaje\":\"El pedido PED-20261211-AE8ZPW tiene un comprobante pendiente de verificaci\\u00f3n.\",\"pedido_id\":19,\"codigo\":\"PED-20261211-AE8ZPW\",\"tipo\":\"comprobante\"}', NULL, '2026-12-12 03:40:25', '2026-12-12 03:40:25'),
-('b324694f-d7f6-469c-81d5-5c248d3b7f46', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido entregado\",\"mensaje\":\"Tu pedido PED-20261211-KF2ZEJ fue marcado como entregado.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"entrega\"}', NULL, '2026-12-12 02:36:00', '2026-12-12 02:36:00'),
+('b324694f-d7f6-469c-81d5-5c248d3b7f46', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido entregado\",\"mensaje\":\"Tu pedido PED-20261211-KF2ZEJ fue marcado como entregado.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"entrega\"}', '2026-12-12 04:51:00', '2026-12-12 02:36:00', '2026-12-12 04:51:00'),
+('be35d08e-7cec-45a5-97f2-f930e8e56788', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido confirmado\",\"mensaje\":\"Tu pedido PED-20261211-AE8ZPW ha sido confirmado por la panader\\u00eda.\",\"pedido_id\":19,\"codigo\":\"PED-20261211-AE8ZPW\",\"tipo\":\"pedido_confirmado\"}', NULL, '2026-12-12 05:49:29', '2026-12-12 05:49:29'),
 ('c1a8f983-8e1d-4b4c-bc2c-622f4bc6469d', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo pedido registrado\",\"mensaje\":\"Se registr\\u00f3 el pedido PED-20261211-AE8ZPW. Revisa sus detalles y el pago.\",\"pedido_id\":19,\"codigo\":\"PED-20261211-AE8ZPW\",\"tipo\":\"pedido\"}', NULL, '2026-12-12 03:40:25', '2026-12-12 03:40:25'),
-('c89eac7f-4e32-44db-85c0-9777924e2366', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido listo para despacho\",\"mensaje\":\"Tu pedido PED-20261211-KF2ZEJ est\\u00e1 listo para despacho o recojo.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"entrega\"}', NULL, '2026-12-12 02:34:57', '2026-12-12 02:34:57'),
+('c7dc3915-6f7a-4f35-ae53-b53606f8995f', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo comprobante Yape\",\"mensaje\":\"El pedido PED-20261211-WTPNP6 tiene un comprobante pendiente de verificaci\\u00f3n.\",\"pedido_id\":20,\"codigo\":\"PED-20261211-WTPNP6\",\"tipo\":\"comprobante\"}', NULL, '2026-12-12 04:54:40', '2026-12-12 04:54:40'),
+('c89eac7f-4e32-44db-85c0-9777924e2366', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido listo para despacho\",\"mensaje\":\"Tu pedido PED-20261211-KF2ZEJ est\\u00e1 listo para despacho o recojo.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"entrega\"}', '2026-12-12 04:51:00', '2026-12-12 02:34:57', '2026-12-12 04:51:00'),
 ('d23ad98c-8358-4cfb-a4f3-f15ce32f0fef', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo comprobante Yape\",\"mensaje\":\"El pedido PED-20261211-YK6BE7 tiene un comprobante pendiente de verificaci\\u00f3n.\",\"pedido_id\":18,\"codigo\":\"PED-20261211-YK6BE7\",\"tipo\":\"comprobante\"}', NULL, '2026-12-12 03:19:14', '2026-12-12 03:19:14'),
-('d548a06f-719e-4cf6-8960-c4f170d165b1', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido confirmado\",\"mensaje\":\"Tu pedido PED-20261211-MHOB0T ha sido confirmado por la panader\\u00eda.\",\"pedido_id\":16,\"codigo\":\"PED-20261211-MHOB0T\",\"tipo\":\"pedido_confirmado\"}', NULL, '2026-12-12 02:44:56', '2026-12-12 02:44:56'),
-('fc06a5e3-5ce8-4190-b0f3-b81814a3e504', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido confirmado\",\"mensaje\":\"Tu pedido PED-20261211-KF2ZEJ ha sido confirmado por la panader\\u00eda.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"pedido_confirmado\"}', NULL, '2026-12-12 02:34:46', '2026-12-12 02:34:46'),
+('d548a06f-719e-4cf6-8960-c4f170d165b1', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido confirmado\",\"mensaje\":\"Tu pedido PED-20261211-MHOB0T ha sido confirmado por la panader\\u00eda.\",\"pedido_id\":16,\"codigo\":\"PED-20261211-MHOB0T\",\"tipo\":\"pedido_confirmado\"}', '2026-12-12 04:51:00', '2026-12-12 02:44:56', '2026-12-12 04:51:00'),
+('fc06a5e3-5ce8-4190-b0f3-b81814a3e504', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 3, '{\"titulo\":\"Pedido confirmado\",\"mensaje\":\"Tu pedido PED-20261211-KF2ZEJ ha sido confirmado por la panader\\u00eda.\",\"pedido_id\":15,\"codigo\":\"PED-20261211-KF2ZEJ\",\"tipo\":\"pedido_confirmado\"}', '2026-12-12 04:51:00', '2026-12-12 02:34:46', '2026-12-12 04:51:00'),
 ('ff015ffc-189f-4cfe-a81d-462e37dae5a2', 'App\\Notifications\\NotificacionSistema', 'App\\Models\\User', 1, '{\"titulo\":\"Nuevo pedido registrado\",\"mensaje\":\"Se registr\\u00f3 el pedido PED-20261211-IRDSI0. Revisa sus detalles y el pago.\",\"pedido_id\":17,\"codigo\":\"PED-20261211-IRDSI0\",\"tipo\":\"pedido\"}', NULL, '2026-12-12 02:43:58', '2026-12-12 02:43:58');
 
 -- --------------------------------------------------------
@@ -842,7 +846,7 @@ CREATE TABLE IF NOT EXISTS `pago_pedidos` (
   PRIMARY KEY (`id`),
   KEY `pago_pedidos_medio_pago_id_foreign` (`medio_pago_id`),
   KEY `pago_pedidos_pedido_id_estado_index` (`pedido_id`,`estado`)
-) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `pago_pedidos`
@@ -853,7 +857,8 @@ INSERT INTO `pago_pedidos` (`id`, `pedido_id`, `medio_pago_id`, `tipo_pago`, `mo
 (18, 16, 2, 'Yape', 1.00, 'pendiente', 'comprobantes-pedidos/UclsuwmGccmLlW2vylvE7SLetxoWH8LvnqoALCmQ.jpg', NULL, NULL, NULL, '2026-12-12 02:43:22', '2026-12-12 02:43:22'),
 (19, 17, 2, 'Yape', 1.00, 'pendiente', 'comprobantes-pedidos/z15iCrR6XFdTwJC5lIMc9uDcBfW1cuCzcsfHHHcL.jpg', NULL, NULL, NULL, '2026-12-12 02:43:58', '2026-12-12 02:43:58'),
 (20, 18, 2, 'Yape', 1.00, 'pendiente', 'comprobantes-pedidos/721133bd-0922-49ce-8472-5c951e8dba87.jpg', NULL, NULL, NULL, '2026-12-12 03:19:14', '2026-12-12 03:19:14'),
-(21, 19, 2, 'Yape', 2.00, 'pendiente', 'comprobantes-pedidos/1775301c-39ec-4c64-940c-ad628204f8d1.jpg', NULL, NULL, NULL, '2026-12-12 03:40:25', '2026-12-12 03:40:25');
+(21, 19, 2, 'Yape', 2.00, 'pendiente', 'comprobantes-pedidos/1775301c-39ec-4c64-940c-ad628204f8d1.jpg', NULL, NULL, NULL, '2026-12-12 03:40:25', '2026-12-12 03:40:25'),
+(22, 20, 2, 'Yape', 2.00, 'pendiente', 'comprobantes-pedidos/6d63b4a3-4efe-4d69-866d-dcf2efc22000.jpg', NULL, NULL, NULL, '2026-12-12 04:54:40', '2026-12-12 04:54:40');
 
 -- --------------------------------------------------------
 
@@ -916,7 +921,7 @@ CREATE TABLE IF NOT EXISTS `pedidos` (
   KEY `pedidos_estado_entrega_fecha_entrega_index` (`estado_entrega`,`fecha_entrega`),
   KEY `pedidos_repartidor_id_index` (`repartidor_id`),
   KEY `pedidos_entregado_por_id_foreign` (`entregado_por_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `pedidos`
@@ -927,7 +932,8 @@ INSERT INTO `pedidos` (`id`, `codigo`, `cliente_id`, `cliente_nombre`, `cliente_
 (16, 'PED-20261211-MHOB0T', 2, 'kayla', '959239204', '2026-12-11', '22:00:00', NULL, NULL, 'pendiente_preparacion', 'recojo', NULL, 'Yape', 1.00, 0.00, 1.00, 0.00, 0.00, 1.00, 'confirmado', 'pendiente', NULL, '2026-12-12 02:43:22', '2026-12-12 02:44:56', NULL, NULL, NULL, NULL, NULL, NULL),
 (17, 'PED-20261211-IRDSI0', 2, 'kayla', '959239204', '2026-12-11', '22:00:00', NULL, NULL, 'pendiente_preparacion', 'recojo', NULL, 'Yape', 1.00, 0.00, 1.00, 0.00, 0.00, 1.00, 'pendiente', 'pendiente', NULL, '2026-12-12 02:43:58', '2026-12-12 02:43:58', NULL, NULL, NULL, NULL, NULL, NULL),
 (18, 'PED-20261211-YK6BE7', 2, 'kayla', '959239204', '2026-12-11', '22:30:00', NULL, NULL, 'pendiente_preparacion', 'recojo', NULL, 'Yape', 1.00, 0.00, 1.00, 0.00, 0.00, 1.00, 'pendiente', 'pendiente', NULL, '2026-12-12 03:19:14', '2026-12-12 03:19:14', NULL, NULL, NULL, NULL, NULL, NULL),
-(19, 'PED-20261211-AE8ZPW', 2, 'kayla', '959239204', '2026-12-11', '23:00:00', NULL, NULL, 'pendiente_preparacion', 'recojo', NULL, 'Yape', 2.00, 0.00, 2.00, 0.00, 0.00, 2.00, 'pendiente', 'pendiente', NULL, '2026-12-12 03:40:25', '2026-12-12 03:40:25', NULL, NULL, NULL, NULL, NULL, NULL);
+(19, 'PED-20261211-AE8ZPW', 2, 'kayla', '959239204', '2026-12-11', '23:00:00', NULL, NULL, 'pendiente_preparacion', 'recojo', NULL, 'Yape', 2.00, 0.00, 2.00, 0.00, 0.00, 2.00, 'confirmado', 'pendiente', NULL, '2026-12-12 03:40:25', '2026-12-12 05:49:29', NULL, NULL, NULL, NULL, NULL, NULL),
+(20, 'PED-20261211-WTPNP6', 2, 'kayla', '959239204', '2026-12-13', '06:30:00', NULL, NULL, 'pendiente_preparacion', 'recojo', NULL, 'Yape', 2.00, 0.00, 2.00, 0.00, 0.00, 2.00, 'pendiente', 'pendiente', NULL, '2026-12-12 04:54:40', '2026-12-12 04:54:40', NULL, NULL, NULL, NULL, NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -951,7 +957,7 @@ CREATE TABLE IF NOT EXISTS `pedido_detalles` (
   PRIMARY KEY (`id`),
   KEY `pedido_detalles_pedido_id_foreign` (`pedido_id`),
   KEY `pedido_detalles_producto_id_index` (`producto_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `pedido_detalles`
@@ -962,7 +968,8 @@ INSERT INTO `pedido_detalles` (`id`, `pedido_id`, `producto_id`, `producto_nombr
 (18, 16, 7, 'Pan esquinado', 4.0000, 4.000, 'und', 0.2500, 1.00, '2026-12-12 02:43:22', '2026-12-12 02:43:22'),
 (19, 17, 7, 'Pan esquinado', 4.0000, 4.000, 'und', 0.2500, 1.00, '2026-12-12 02:43:58', '2026-12-12 02:43:58'),
 (20, 18, 7, 'Pan esquinado', 4.0000, 4.000, 'und', 0.2500, 1.00, '2026-12-12 03:19:14', '2026-12-12 03:19:14'),
-(21, 19, 1, 'pan normal', 8.0000, 4.000, 'und', 0.2500, 2.00, '2026-12-12 03:40:25', '2026-12-12 03:40:25');
+(21, 19, 1, 'pan normal', 8.0000, 4.000, 'und', 0.2500, 2.00, '2026-12-12 03:40:25', '2026-12-12 03:40:25'),
+(22, 20, 1, 'pan normal', 8.0000, 4.000, 'und', 0.2500, 2.00, '2026-12-12 04:54:40', '2026-12-12 04:54:40');
 
 -- --------------------------------------------------------
 
@@ -1450,11 +1457,9 @@ CREATE TABLE IF NOT EXISTS `sessions` (
 --
 
 INSERT INTO `sessions` (`id`, `user_id`, `ip_address`, `user_agent`, `payload`, `last_activity`) VALUES
+('9q9HoYsFd2LHFVls7DxGJupbUjOEilaCwaw4fEA1', 1, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', 'YTo1OntzOjY6Il90b2tlbiI7czo0MDoiVlRTQUVzNWJDUzUwTEhSS3FzcTYwVFdwaTJZaUZkYnJwdlNSVkhEcSI7czo2OiJfZmxhc2giO2E6Mjp7czozOiJuZXciO2E6MDp7fXM6Mzoib2xkIjthOjA6e319czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6NTM6Imh0dHA6Ly8xMjcuMC4wLjE6ODAwMC9wZWRpZG9zLzIwL3BhZ29zLzIyL2NvbXByb2JhbnRlIjtzOjU6InJvdXRlIjtzOjI1OiJhZG1pbi5wZWRpZG9zLmNvbXByb2JhbnRlIjt9czo1MDoibG9naW5fd2ViXzU5YmEzNmFkZGMyYjJmOTQwMTU4MGYwMTRjN2Y1OGVhNGUzMDk4OWQiO2k6MTtzOjE3OiJwYXNzd29yZF9oYXNoX3dlYiI7czo2NDoiOTVmM2Y3Nzg2NzgyMjk1NDEwYzVjNDQ1MDBhMTg3ZjliM2NhMTBkNmVhYTkzMjgwZGI3ZWExYTJiY2I5NGViZSI7fQ==', 1797054683),
 ('AjpY9RZ5h58wk8SXPWGMpPAEJcAQMJC1rShcksB1', 3, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0', 'YTo1OntzOjY6Il90b2tlbiI7czo0MDoiUGtBeHlTTG9vanBpV09qcHdaM1MweWh3cER1R21ra0piZ3phSFVvNSI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6MzA6Imh0dHA6Ly8xMjcuMC4wLjE6ODAwMC9jYXRhbG9nbyI7czo1OiJyb3V0ZSI7czo4OiJjYXRhbG9nbyI7fXM6NjoiX2ZsYXNoIjthOjI6e3M6Mzoib2xkIjthOjA6e31zOjM6Im5ldyI7YTowOnt9fXM6NTA6ImxvZ2luX3dlYl81OWJhMzZhZGRjMmIyZjk0MDE1ODBmMDE0YzdmNThlYTRlMzA5ODlkIjtpOjM7czoxNzoicGFzc3dvcmRfaGFzaF93ZWIiO3M6NjQ6IjhjZmRkMjhiYTgwN2VlOTljMDVmNzUwOWNjMzEzNjk5OWJmMmNlZGFlNzBhNWE3Y2M4OTY3MWQ5ZWZkYzQzZGEiO30=', 1797046826),
-('dxz21Z4wyRoKndZucHs8h4jVbOqNcZyKci48hFMw', 3, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 OPR/141.0.0.0', 'YTo2OntzOjY6Il90b2tlbiI7czo0MDoiZjZ1VERvUXJuRXJ2SHFld2VISXpPWU1CZVdtZlZnRDZhZVNiUWIxNCI7czozOiJ1cmwiO2E6MTp7czo4OiJpbnRlbmRlZCI7czozMjoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL3BlZGlkb3MvMTEiO31zOjk6Il9wcmV2aW91cyI7YToyOntzOjM6InVybCI7czozMDoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL2NhdGFsb2dvIjtzOjU6InJvdXRlIjtzOjg6ImNhdGFsb2dvIjt9czo2OiJfZmxhc2giO2E6Mjp7czozOiJvbGQiO2E6MDp7fXM6MzoibmV3IjthOjA6e319czo1MDoibG9naW5fd2ViXzU5YmEzNmFkZGMyYjJmOTQwMTU4MGYwMTRjN2Y1OGVhNGUzMDk4OWQiO2k6MztzOjE3OiJwYXNzd29yZF9oYXNoX3dlYiI7czo2NDoiOGNmZGQyOGJhODA3ZWU5OWMwNWY3NTA5Y2MzMTM2OTk5YmYyY2VkYWU3MGE1YTdjYzg5NjcxZDllZmRjNDNkYSI7fQ==', 1797035873),
-('Khifzh5gviQ1OY2PrCCB88RlBTnTBMpt6I9Cg2Te', 1, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', 'YTo2OntzOjY6Il90b2tlbiI7czo0MDoiUXkweHVLY3g5aTB4STkwM1d6QnRKbXpvNTljZHNXc1I5ZEpjamNLZCI7czozOiJ1cmwiO2E6MTp7czo4OiJpbnRlbmRlZCI7czozMjoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL2NhdGVnb3JpYXMiO31zOjk6Il9wcmV2aW91cyI7YToyOntzOjM6InVybCI7czozMDoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL2NhdGFsb2dvIjtzOjU6InJvdXRlIjtzOjg6ImNhdGFsb2dvIjt9czo2OiJfZmxhc2giO2E6Mjp7czozOiJvbGQiO2E6MDp7fXM6MzoibmV3IjthOjA6e319czo1MDoibG9naW5fd2ViXzU5YmEzNmFkZGMyYjJmOTQwMTU4MGYwMTRjN2Y1OGVhNGUzMDk4OWQiO2k6MTtzOjE3OiJwYXNzd29yZF9oYXNoX3dlYiI7czo2NDoiOTVmM2Y3Nzg2NzgyMjk1NDEwYzVjNDQ1MDBhMTg3ZjliM2NhMTBkNmVhYTkzMjgwZGI3ZWExYTJiY2I5NGViZSI7fQ==', 1797048437),
-('RJP1C0RnvRDmz57WN0tprGKk5lZD5rP4fOae0W9E', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 OPR/141.0.0.0', 'YTo0OntzOjY6Il90b2tlbiI7czo0MDoiajFTWE8wVjdZWnNTSmpBczZHb2tBMnFmSUZjYXVBZkQzTWVlRnNiTiI7czozOiJ1cmwiO2E6MTp7czo4OiJpbnRlbmRlZCI7czo3NjoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL3BlZGlkb3MvMTgvcGFnb3MvMjAvY29tcHJvYmFudGU/dXRtX3NvdXJjZT1jaGF0Z3B0LmNvbSI7fXM6OToiX3ByZXZpb3VzIjthOjI6e3M6MzoidXJsIjtzOjI3OiJodHRwOi8vMTI3LjAuMC4xOjgwMDAvbG9naW4iO3M6NToicm91dGUiO3M6NToibG9naW4iO31zOjY6Il9mbGFzaCI7YToyOntzOjM6Im9sZCI7YTowOnt9czozOiJuZXciO2E6MDp7fX19', 1797047276),
-('zJ2h10yAiPbadGZV4I9Z2Yzl4MGhlPxD1bMtHPJd', 1, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0', 'YTo2OntzOjY6Il90b2tlbiI7czo0MDoiRDl5cVVUUFhqc01GOWt3b05ESVpvV284eHFYVnFOMjFKT1U0QXBOVCI7czozOiJ1cmwiO2E6MTp7czo4OiJpbnRlbmRlZCI7czo1MzoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL3BlZGlkb3MvMTcvcGFnb3MvMTkvY29tcHJvYmFudGUiO31zOjk6Il9wcmV2aW91cyI7YToyOntzOjM6InVybCI7czo1MzoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL3BlZGlkb3MvMTcvcGFnb3MvMTkvY29tcHJvYmFudGUiO3M6NToicm91dGUiO3M6MjU6ImFkbWluLnBlZGlkb3MuY29tcHJvYmFudGUiO31zOjY6Il9mbGFzaCI7YToyOntzOjM6Im9sZCI7YTowOnt9czozOiJuZXciO2E6MDp7fX1zOjUwOiJsb2dpbl93ZWJfNTliYTM2YWRkYzJiMmY5NDAxNTgwZjAxNGM3ZjU4ZWE0ZTMwOTg5ZCI7aToxO3M6MTc6InBhc3N3b3JkX2hhc2hfd2ViIjtzOjY0OiI5NWYzZjc3ODY3ODIyOTU0MTBjNWM0NDUwMGExODdmOWIzY2ExMGQ2ZWFhOTMyODBkYjdlYTFhMmJjYjk0ZWJlIjt9', 1797044921);
+('cq991VtgQo7fBb8ryQf81mVd8OuzBEX8UkTW6ZmG', 1, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 OPR/141.0.0.0', 'YTo2OntzOjY6Il90b2tlbiI7czo0MDoiTkc4R1dhMG1LbHlMNjZ2ekl4QkpuYnFlYktxRUhCamFvR21kNjRCYSI7czozOiJ1cmwiO2E6MTp7czo4OiJpbnRlbmRlZCI7czo1MzoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL3BlZGlkb3MvMjAvcGFnb3MvMjIvY29tcHJvYmFudGUiO31zOjk6Il9wcmV2aW91cyI7YToyOntzOjM6InVybCI7czo1MzoiaHR0cDovLzEyNy4wLjAuMTo4MDAwL3BlZGlkb3MvMjAvcGFnb3MvMjIvY29tcHJvYmFudGUiO3M6NToicm91dGUiO3M6MjU6ImFkbWluLnBlZGlkb3MuY29tcHJvYmFudGUiO31zOjY6Il9mbGFzaCI7YToyOntzOjM6Im9sZCI7YTowOnt9czozOiJuZXciO2E6MDp7fX1zOjUwOiJsb2dpbl93ZWJfNTliYTM2YWRkYzJiMmY5NDAxNTgwZjAxNGM3ZjU4ZWE0ZTMwOTg5ZCI7aToxO3M6MTc6InBhc3N3b3JkX2hhc2hfd2ViIjtzOjY0OiI5NWYzZjc3ODY3ODIyOTU0MTBjNWM0NDUwMGExODdmOWIzY2ExMGQ2ZWFhOTMyODBkYjdlYTFhMmJjYjk0ZWJlIjt9', 1797053572);
 
 -- --------------------------------------------------------
 
@@ -1522,7 +1527,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 INSERT INTO `users` (`id`, `name`, `email`, `email_verified_at`, `password`, `activo`, `remember_token`, `created_at`, `updated_at`, `desactivado_at`, `desactivado_por`, `motivo_desactivacion`) VALUES
 (1, 'Marleny Conza', 'admin@panaderia.com', NULL, '$2y$12$1N6jX4GsIn7/p..6N1GOOeH3MYy6GDw5CJ31E/0Y4y3Oq72DdBQTS', 1, NULL, '2026-11-24 01:00:27', '2026-12-03 15:41:06', NULL, NULL, NULL),
 (2, 'Cliente Prueba', 'clienteprueba@gmail.com', NULL, '$2y$12$FD.JwpeL/OWvm9.es4pgL.a70OCOzUWFeGzmk259XSNusRDAfHW1.', 1, NULL, '2026-11-24 01:07:42', '2026-11-24 01:07:42', NULL, NULL, NULL),
-(3, 'kayla', 'kaylaconza@gmail.com', NULL, '$2y$12$datHSXHcHKnyiK7vjrECpOO.KNmX2cVgWIfXU1i4Jw/m.QkLsVHNy', 1, 'aiMy3aB0rg4wM8nxbdGdDlTSoWEUfENXXEcJZnclgUWqZQHzqQY325bnU3Q3', '2026-11-24 01:48:05', '2026-12-11 00:32:17', NULL, NULL, NULL),
+(3, 'kayla', 'kaylaconza@gmail.com', NULL, '$2y$12$datHSXHcHKnyiK7vjrECpOO.KNmX2cVgWIfXU1i4Jw/m.QkLsVHNy', 1, '4NIHwp3zSAu9Jn44j1eJ8jXWo63yCrHIKi3BQCtCX2aDR8fxekK7jBqhbnom', '2026-11-24 01:48:05', '2026-12-11 00:32:17', NULL, NULL, NULL),
 (4, 'Yasmin', 'yasmin@gmail.com', NULL, '$2y$12$JOxDeuAnyRfjREz0DYP5BuoxOSW.tJxdvPWOJCWI.jZWQ/7uYfS8S', 1, NULL, '2026-11-25 00:41:07', '2026-11-25 00:41:07', NULL, NULL, NULL),
 (5, 'Carlos Mendoza', 'maestro@panaderia.com', NULL, '$2y$12$9fZPIzE..zJGDqmUJcqRIepwpMq.ixrzm1OHlQlq3vTl4uJBUjKmC', 1, NULL, '2026-11-26 00:17:33', '2026-11-26 00:17:33', NULL, NULL, NULL),
 (6, 'Rosa Quispe', 'caja@panaderia.com', NULL, '$2y$12$NpKtvtke/P6f4Sm9v97qA.2cpU/96AfRR1dpP4PI9w2xEI.AaIMV6', 1, NULL, '2026-11-26 00:17:33', '2026-11-26 00:17:33', NULL, NULL, NULL),
