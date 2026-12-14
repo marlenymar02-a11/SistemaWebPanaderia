@@ -120,6 +120,11 @@ http://127.0.0.1:8000/catalogo
 - **Correo:** `kaylaconza@gmail.com`
 - **Contraseña:** `Kayla12345`
 
+### 👤 Repartidor
+
+- **Correo:** `kaylamarlenyct@gmail.com`
+- **Contraseña:** `Marleny12345`
+
 ---
 
 ## 🛠️ Tecnologías utilizadas
