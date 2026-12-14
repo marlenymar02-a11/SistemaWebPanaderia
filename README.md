@@ -16,18 +16,9 @@ Administración de productos, inventario, pedidos, ventas y reportes.
 
 Acerca del proyecto
 
-El Sistema Web de la Panadería Marisol es una aplicación desarrollada con Laravel que permite optimizar y facilitar la gestión de las actividades comerciales de una panadería.
+El Sistema Web de la Panadería Marisol es un sistema desarrollado con Laravel que permite optimizar y facilitar la gestión de las actividades comerciales de una panadería.
 
 El sistema busca mejorar el control de productos, el registro de ventas, la administración de pedidos y el seguimiento del inventario.
-
-Características principales
-Gestión de productos: Registro, edición y control de stock de panes, pasteles e insumos.
-Control de ventas: Registro de ventas diarias y generación de comprobantes.
-Gestión de pedidos: Administración y seguimiento de pedidos personalizados y entregas.
-Control de inventario: Administración de existencias de productos e insumos.
-Reportes: Generación y exportación de reportes en PDF y Excel.
-Usuarios: Acceso diferenciado para administrador y clientes.
-Requisitos previos
 
 Antes de instalar el proyecto, debes contar con los siguientes programas:
 
@@ -130,7 +121,6 @@ Contraseña: Admin12345
 Cliente
 Correo: kaylaconza@gmail.com
 Contraseña: Kayla12345
-
 Tecnologías utilizadas
 Frontend: HTML, CSS, JavaScript y Blade.
 Backend: PHP y Laravel.
