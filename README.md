@@ -1,82 +1,66 @@
 🥖 Sistema Web - Panadería Marisol
 
 <p align="center">
-<img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel">
-<img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP">
-<img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL">
+<img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white">
+<img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white">
+<img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql&logoColor=white">
 </p>
 
 <p align="center">
 Sistema web para la gestión integral de la Panadería Marisol, ubicada en Espinar - Cusco.
 </p>
 
-<p align="center">
-Administración de productos, inventario, pedidos, ventas y reportes.
-</p>
+📌 Acerca del proyecto
 
-Acerca del proyecto
+Sistema desarrollado con Laravel para facilitar la gestión de una panadería, permitiendo administrar productos, inventario, pedidos y ventas.
 
-El Sistema Web de la Panadería Marisol es un sistema desarrollado con Laravel que permite optimizar y facilitar la gestión de las actividades comerciales de una panadería.
+📋 Requisitos previos
+Git
+WampServer (PHP y MySQL)
+PHP 8.2 o superior
+Composer
+Node.js y NPM
+Navegador web
+🚀 Instalación y ejecución
 
-El sistema busca mejorar el control de productos, el registro de ventas, la administración de pedidos y el seguimiento del inventario.
-
-Requisitos previos
-
-Antes de instalar el proyecto, debes contar con los siguientes programas:
-
-Git.
-WampServer.
-PHP 8.2 o superior.
-Composer.
-Node.js y NPM.
-Visual Studio Code (recomendado).
-Navegador web actualizado.
-Instalación y ejecución
-
-Sigue los siguientes pasos para descargar y ejecutar el proyecto en tu computadora.
-
-1. Descargar el repositorio
-
-Clonar el repositorio desde GitHub:
+1. Clonar el repositorio
 
 bash
 git clone https://github.com/marlenymar02-a11/SistemaWebPanaderia.git
 
 
-Ingresar a la carpeta del proyecto:
+2. Ingresar a la carpeta
 
 bash
 cd SistemaWebPanaderia
 
-2. Instalar dependencias
 
-Ejecutar el siguiente comando para instalar las dependencias de Laravel:
+3. Instalar dependencias
 
 bash
 composer install
 
-3. Configurar el archivo de entorno
 
-Crear una copia del archivo .env.example:
+4. Configurar el archivo de entorno
 
 bash
 copy .env.example .env
 
 
-Generar la clave de seguridad de Laravel:
+Generar la clave de Laravel:
 
 bash
 php artisan key:generate
 
-4. Configurar la base de datos
-Iniciar WampServer.
-Verificar que Apache y MySQL estén activos.
-Ingresar a phpMyAdmin: http://localhost/phpmyadmin
-Crear una base de datos con el nombre panaderia.
-Seleccionar la base de datos creada.
-Importar el archivo panaderia.sql que se encuentra en el repositorio.
 
-Configurar la conexión en el archivo .env:
+5. Configurar la base de datos
+
+Iniciar WampServer.
+Abrir phpMyAdmin: http://localhost/phpmyadmin
+Crear una base de datos llamada panaderia.
+Importar el archivo panaderia.sql.
+
+Configurar el archivo .env:
 
 env
 DB_CONNECTION=mysql
@@ -87,65 +71,46 @@ DB_USERNAME=root
 DB_PASSWORD=
 
 
-Nota: Configurar el usuario y contraseña según tu instalación de MySQL.
-
-5. Instalar dependencias de frontend
-
-Ejecutar:
+6. Instalar dependencias de frontend
 
 bash
 npm install
-
-
-Compilar los archivos del proyecto:
-
-bash
 npm run build
 
-6. Ejecutar el sistema
 
-Iniciar el servidor de Laravel:
+7. Ejecutar el sistema
 
 bash
 php artisan serve
 
 
-Abrir el navegador e ingresar a:
+Abrir en el navegador:
 
 http://127.0.0.1:8000/catalogo
 
-¡Listo! El sistema web de la Panadería Marisol estará disponible para su utilización.
+🔐 Credenciales de acceso
 
-Credenciales de acceso (Prueba)
 Administrador
+
 Correo: admin@panaderia.com
 Contraseña: Admin12345
+
 Cliente
+
 Correo: kaylaconza@gmail.com
 Contraseña: Kayla12345
-Tecnologías utilizadas
-Frontend: HTML, CSS, JavaScript y Blade.
-Backend: PHP y Laravel.
-Base de datos: MySQL.
-Servidor local: WampServer.
-Dependencias: Composer y NPM.
-Aprendizaje de Laravel
-
-Para conocer más sobre Laravel, puedes consultar los siguientes recursos:
-
-Documentación oficial de Laravel.
-Laravel Bootcamp.
-Laracasts.
-Autora
+🛠️ Tecnologías utilizadas
+HTML, CSS, JavaScript y Blade.
+PHP y Laravel 12.
+MySQL.
+WampServer.
+Composer y NPM.
+👩‍💻 Autora
 
 Marleny
 
 GitHub: @marlenymar02-a11
 
-Repositorio del proyecto
+📂 Repositorio
 
-https://github.com/marlenymar02-a11/SistemaWebPanaderia
-
-Licencia
-
-Proyecto desarrollado con fines académicos y de gestión para la Panadería Marisol.
+[ SistemaWebPanaderia - Git
