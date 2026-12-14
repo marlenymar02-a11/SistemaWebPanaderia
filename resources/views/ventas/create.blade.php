@@ -7,6 +7,22 @@
 @stop
 
 @section('content')
+
+@if ($errors->has('caja'))
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            Swal.fire({
+                icon: 'warning',
+                title: '¡Caja no disponible!',
+                text: 'No puedes registrar ventas porque no hay una caja abierta hoy.',
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#28a745',
+                allowOutsideClick: false
+            });
+        });
+    </script>
+@endif
+
 @if(!$productos->count())
     <div class="alert alert-warning">
         No hay productos activos con stock disponible. Registra producción o revisa el inventario.
@@ -97,8 +113,8 @@
         </div>
 
         <div class="card-footer">
-            <button class="btn btn-success"
-                {{ !$productos->count() || !$medios->count() ? 'disabled' : '' }}>
+            <button type="submit" id="btnRegistrarVenta" class="btn btn-success"
+                {{ !$productos->count() || !$medios->count() ? 'disabled' : '' }}>            
                 <i class="fas fa-check mr-1"></i> Registrar venta
             </button>
 
@@ -925,10 +941,54 @@
     document.querySelector('#agregarFila').addEventListener('click', agregar);
     document.querySelector('#descuento').addEventListener('input', recalcular);
 
-    document.querySelector('#formVenta').addEventListener('submit', event => {
+    document.querySelector('#formVenta').addEventListener('submit', async event => {
+        event.preventDefault();
+
         if (!tbody.querySelector('tr')) {
-            event.preventDefault();
-            alert('Agrega al menos un producto.');
+            Swal.fire({
+                icon: 'warning',
+                title: 'Agrega productos',
+                text: 'Debes agregar al menos un producto a la venta.',
+                confirmButtonText: 'Entendido'
+            });
+            return;
+        }
+
+        try {
+            const respuesta = await fetch(
+                "{{ route('ventas.verificar-caja') }}",
+                {
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                }
+            );
+
+            if (!respuesta.ok) {
+                throw new Error('No se pudo verificar la caja.');
+            }
+
+            const datos = await respuesta.json();
+
+            if (!datos.abierta) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: '¡Debes abrir la caja!',
+                    text: 'No hay una caja abierta hoy. Abre la caja antes de registrar una venta.',
+                    confirmButtonText: 'Entendido',
+                    confirmButtonColor: '#28a745'
+                });
+                return;
+            }
+
+            document.querySelector('#formVenta').submit();
+
+        } catch (error) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error de verificación',
+                text: 'No se pudo comprobar el estado de la caja. Intenta nuevamente.'
+            });
         }
     });
 

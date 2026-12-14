@@ -11,6 +11,7 @@ use App\Services\VentaService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use App\Services\CajaService;
 
 class VentaController extends Controller
 {
@@ -50,7 +51,8 @@ class VentaController extends Controller
         return view('ventas.index', compact('ventas', 'buscarActual'));
     }
 
-    public function create()
+
+    public function create(CajaService $cajaService)
     {
         $productos = Producto::where('activo', true)
             ->where(function ($query) {
@@ -76,6 +78,7 @@ class VentaController extends Controller
             'medios'
         ));
     }
+
 
     public function store(Request $request, VentaService $service)
     {
@@ -225,5 +228,15 @@ class VentaController extends Controller
         return redirect()
             ->route('ventas.index', $venta)
             ->with('success', 'Venta anulada. El stock y la caja fueron compensados.');
+    }
+    public function verificarCaja()
+    {
+        $cajaAbierta = \App\Models\Caja::whereDate('fecha', today())
+            ->where('estado', 'abierta')
+            ->exists();
+
+        return response()->json([
+            'abierta' => $cajaAbierta
+        ]);
     }
 }

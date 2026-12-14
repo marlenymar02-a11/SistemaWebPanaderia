@@ -634,6 +634,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:ventas.ver')->group(function () {
         Route::get('/ventas', [\App\Http\Controllers\VentaController::class, 'index'])->name('ventas.index');
         Route::get('/ventas/crear', [\App\Http\Controllers\VentaController::class, 'create'])->middleware('permission:ventas.crear')->name('ventas.create');
+        Route::get('/ventas/verificar-caja', [\App\Http\Controllers\VentaController::class, 'verificarCaja'])->middleware('permission:ventas.crear')->name('ventas.verificar-caja');
         Route::post('/ventas', [\App\Http\Controllers\VentaController::class, 'store'])->middleware('permission:ventas.crear')->name('ventas.store');
         Route::get('/ventas/{venta}', [\App\Http\Controllers\VentaController::class, 'show'])->name('ventas.show');
                 Route::get('/ventas/{venta}/comprobante/descargar',
