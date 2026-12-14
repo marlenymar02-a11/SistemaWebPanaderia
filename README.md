@@ -1,9 +1,9 @@
 🥖 Sistema Web - Panadería Marisol
 
 <p align="center">
-<img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white">
-<img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white">
-<img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql&logoColor=white">
+<img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel">
+<img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP">
+<img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL">
 </p>
 
 <p align="center">
@@ -12,55 +12,58 @@ Sistema web para la gestión integral de la Panadería Marisol, ubicada en Espin
 
 📌 Acerca del proyecto
 
-Sistema desarrollado con Laravel para facilitar la gestión de una panadería, permitiendo administrar productos, inventario, pedidos y ventas.
+Sistema web desarrollado con Laravel para optimizar la gestión de la Panadería Marisol, facilitando la administración de productos, inventario, pedidos y ventas.
 
 📋 Requisitos previos
-Git
-WampServer (PHP y MySQL)
-PHP 8.2 o superior
-Composer
-Node.js y NPM
-Navegador web
-🚀 Instalación y ejecución
 
+Antes de ejecutar el proyecto, asegúrate de tener instalados los siguientes programas:
+
+Herramienta	Versión
+PHP	8.2 o superior
+Laravel	12
+MySQL	Compatible con Laravel
+Composer	Última versión estable
+Node.js y NPM	Versión compatible
+WampServer	Entorno local
+Git	Última versión
+🚀 Instalación y ejecución
 1. Clonar el repositorio
+
+Abre la terminal (CMD o terminal de Visual Studio Code) y ejecuta:
 
 bash
 git clone https://github.com/marlenymar02-a11/SistemaWebPanaderia.git
 
-
-2. Ingresar a la carpeta
-
+2. Ingresar al proyecto
 bash
 cd SistemaWebPanaderia
 
-
-3. Instalar dependencias
-
+3. Instalar dependencias de Laravel
 bash
 composer install
 
+4. Configurar el entorno
 
-4. Configurar el archivo de entorno
+Crear el archivo .env a partir del archivo de ejemplo:
 
 bash
 copy .env.example .env
 
 
-Generar la clave de Laravel:
+Generar la clave de seguridad:
 
 bash
 php artisan key:generate
 
-
 5. Configurar la base de datos
-
 Iniciar WampServer.
-Abrir phpMyAdmin: http://localhost/phpmyadmin
+Activar los servicios Apache y MySQL.
+Ingresar a phpMyAdmin: http://localhost/phpmyadmin
 Crear una base de datos llamada panaderia.
-Importar el archivo panaderia.sql.
+Seleccionar la base de datos.
+Importar el archivo panaderia.sql incluido en el repositorio.
 
-Configurar el archivo .env:
+Configuración del archivo .env:
 
 env
 DB_CONNECTION=mysql
@@ -70,41 +73,48 @@ DB_DATABASE=panaderia
 DB_USERNAME=root
 DB_PASSWORD=
 
-
+Nota: Configura el usuario y contraseña según tu instalación de MySQL.
 6. Instalar dependencias de frontend
+
+Instalar los paquetes de Node.js:
 
 bash
 npm install
+
+
+Compilar los recursos del proyecto:
+
+bash
 npm run build
 
+7. Ejecutar el servidor
 
-7. Ejecutar el sistema
+Iniciar el servidor de desarrollo de Laravel:
 
 bash
 php artisan serve
 
+8. Acceder al sistema
 
-Abrir en el navegador:
+Abre tu navegador e ingresa a la siguiente dirección:
 
 http://127.0.0.1:8000/catalogo
 
-🔐 Credenciales de acceso
-
-Administrador
-
-Correo: admin@panaderia.com
-Contraseña: Admin12345
-
-Cliente
-
-Correo: kaylaconza@gmail.com
-Contraseña: Kayla12345
+🔐 Credenciales de acceso (Prueba)
+👨‍💼 Administrador
+Campo	Credencial
+Correo	admin@panaderia.com
+Contraseña	Admin12345
+👤 Cliente
+Campo	Credencial
+Correo	kaylaconza@gmail.com
+Contraseña	Kayla12345
 🛠️ Tecnologías utilizadas
-HTML, CSS, JavaScript y Blade.
-PHP y Laravel 12.
-MySQL.
-WampServer.
-Composer y NPM.
+Frontend: HTML, CSS, JavaScript y Blade.
+Backend: PHP y Laravel 12.
+Base de datos: MySQL.
+Servidor local: WampServer.
+Gestión de dependencias: Composer y NPM.
 👩‍💻 Autora
 
 Marleny
@@ -113,4 +123,8 @@ GitHub: @marlenymar02-a11
 
 📂 Repositorio
 
-[ SistemaWebPanaderia - Git
+https://github.com/marlenymar02-a11/SistemaWebPanaderia
+
+📄 Licencia
+
+Proyecto desarrollado con fines académicos y de gestión para la Panadería Marisol.
