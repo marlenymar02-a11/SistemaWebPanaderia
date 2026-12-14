@@ -64,8 +64,7 @@ php artisan key:generate
 ### 5. Configurar la base de datos
 
 - Iniciar WampServer.
-- Activar los servicios Apache y MySQL.
-- Abrir phpMyAdmin: http://localhost/phpmyadmin
+- Abrir phpMyAdmin
 - Crear una base de datos llamada `panaderia`.
 - Importar el archivo `panaderia.sql` incluido en el repositorio.
 
