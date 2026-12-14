@@ -20,13 +20,15 @@ El Sistema Web de la Panadería Marisol es un sistema desarrollado con Laravel q
 
 El sistema busca mejorar el control de productos, el registro de ventas, la administración de pedidos y el seguimiento del inventario.
 
+Requisitos previos
+
 Antes de instalar el proyecto, debes contar con los siguientes programas:
 
-Git
-WampServer
+Git.
+WampServer.
 PHP 8.2 o superior.
-Composer
-Node.js y NPM
+Composer.
+Node.js y NPM.
 Visual Studio Code (recomendado).
 Navegador web actualizado.
 Instalación y ejecución
